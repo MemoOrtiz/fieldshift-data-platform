@@ -1,0 +1,6 @@
+# Glue Python shell corre Python 3.9 (pandas 1.4.2, numpy 1.22.3): nada de sintaxis posterior.
+target-version = "py39"
+line-length = 110
+
+[lint]
+select = ["E", "F", "I", "UP", "B"]

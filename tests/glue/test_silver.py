@@ -1,0 +1,114 @@
+"""raw -> silver pure functions. Must also pass on Python 3.9 + pandas 1.4.2 (Glue Python shell)."""
+import numpy as np
+import pandas as pd
+import pytest
+
+from glue.lib import silver
+
+
+def power_response(days=("20151231", "20160101", "20160102"), elev=1500.0, **override):
+    params = {p: {d: 1.0 for d in days} for p in silver.POWER_COLUMNS}
+    params["T2M_MAX"] = {d: 25.0 for d in days}
+    params["T2M_MIN"] = {d: 5.0 for d in days}
+    params["T2M"] = {d: 15.0 for d in days}
+    params.update(override)
+    return {"geometry": {"coordinates": [-101.25, 25.5, elev]}, "properties": {"parameter": params}}
+
+
+def cells_frame(cell_elev=np.nan):
+    return pd.DataFrame({"zone_id": ["z", "z"], "cell_id": ["c1", "c2"], "power_key": ["k", "k"],
+                         "power_elev_m": [1500.0, 1500.0], "cell_elev_m": [cell_elev, np.nan]})
+
+
+def test_power_json_to_daily_fill_and_names():
+    data = power_response(PRECTOTCORR={"20151231": -999.0, "20160101": 3.5, "20160102": 0.0})
+    df = silver.power_json_to_daily(data)
+    assert list(df.columns) == ["date"] + list(silver.POWER_COLUMNS.values())
+    assert np.isnan(df.loc[0, "precip_mm"]) and df.loc[1, "precip_mm"] == 3.5
+    assert df["date"].tolist() == list(pd.to_datetime(["2015-12-31", "2016-01-01", "2016-01-02"]))
+    assert silver.power_elevation(data) == 1500.0
+    with pytest.raises(ValueError):
+        silver.power_json_to_daily({"properties": {"parameter": {"T2M": {}}}})
+
+
+def test_build_power_daily_window_sharing_and_lapse():
+    series = {"k": silver.power_json_to_daily(power_response())}
+    out = silver.build_power_daily(series, cells_frame(cell_elev=2000.0), 2016, 2025, 6.5)
+    assert len(out) == 4 and out["date"].min() == pd.Timestamp("2016-01-01")      # 2015 dropped, 2 cells
+    c1, c2 = out[out.cell_id == "c1"], out[out.cell_id == "c2"]
+    assert c1["tmin_adj_c"].iloc[0] == pytest.approx(5.0 - 3.25) and c1["temp_adj_applied"].all()
+    assert c1["tmin_c"].iloc[0] == 5.0                                           # raw value kept
+    assert c2["tmin_adj_c"].iloc[0] == 5.0 and not c2["temp_adj_applied"].any()  # no SRTM yet -> raw
+    assert not silver.check_unique(out, ["cell_id", "date"], "power_daily")
+
+
+def test_build_cells_and_zones():
+    cells_csv = pd.DataFrame({"zone_id": ["z", "z", "y"], "cell_id": ["c1", "c2", "c3"], "row": [1, 1, 2],
+                              "col": [1, 2, 3], "lat": [25.0, 25.0, 26.0], "lon": [-101.0, -100.9, -100.0],
+                              "geometry_wkt": ["P"] * 3, "level": ["cell_9km"] * 3, "resolution_m": [9008] * 3})
+    cmap = pd.DataFrame({"cell_id": ["c1", "c2", "c3"], "power_cell_lat": [25.0, 25.0, 26.0],
+                         "power_cell_lon": [-101.25, -101.25, -100.0], "power_key": ["k1", "k1", "k2"]})
+    cells = silver.build_cells(cells_csv, cmap, {"k1": 1500.0, "k2": 300.0})
+    assert cells["climate_shared_by_n_cells"].tolist() == [2, 2, 1]
+    assert cells["power_elev_m"].tolist() == [1500.0, 1500.0, 300.0] and cells["cell_elev_m"].isna().all()
+    with_elev = silver.build_cells(cells_csv, cmap, {"k1": 1500.0, "k2": 300.0}, {"c1": 1800.0}, "dem")
+    assert with_elev["cell_elev_m"].tolist()[0] == 1800.0 and with_elev["cell_elev_m"].isna().sum() == 2
+    assert with_elev["cell_elev_source"].iloc[0] == "dem" and with_elev["cell_elev_source"].isna().sum() == 2
+    zones = silver.build_zones([{"zone_id": "z", "name": "Z", "state": "Coahuila", "municipalities": ["A", "B"],
+                                 "bbox": [-102, 25, -101, 26]}], cells)
+    assert zones.loc[0, "n_cells"] == 2 and zones.loc[0, "municipalities"] == "A, B"
+
+
+@pytest.mark.parametrize("sand, clay, silt, expected", [
+    (90, 5, 5, "sand"), (82, 6, 12, "loamy sand"), (65, 10, 25, "sandy loam"), (40, 20, 40, "loam"),
+    (20, 15, 65, "silt loam"), (5, 5, 90, "silt"), (60, 25, 15, "sandy clay loam"),
+    (33, 33, 34, "clay loam"), (10, 33, 57, "silty clay loam"), (50, 40, 10, "sandy clay"),
+    (5, 45, 50, "silty clay"), (20, 60, 20, "clay"),
+])
+def test_usda_texture_class(sand, clay, silt, expected):
+    assert silver.usda_texture_class(sand, clay, silt) == expected
+
+
+def soil_zonal(n_valid=1000):
+    native = {"clay": 250, "sand": 400, "silt": 350, "soc": 150, "nitrogen": 120, "cec": 180,
+              "phh2o": 79, "bdod": 140}
+    rows = []
+    for var, value in native.items():
+        for depth in silver.SOIL_DEPTHS:
+            for stat, factor in (("mean", 1.0), ("Q0.05", 0.9), ("Q0.95", 1.1)):
+                rows.append({"zone_id": "z", "cell_id": "c1", "variable": var, "depth": depth, "stat": stat,
+                             "value_mean": value * factor, "n_valid": n_valid, "n_pixels": 1280})
+    return pd.DataFrame(rows)
+
+
+def test_build_soil_units_and_derived():
+    soil = silver.build_soil(soil_zonal())
+    assert len(soil) == 3 and soil["depth_cm"].tolist() == ["0-5", "5-15", "15-30"]
+    r = soil.iloc[0]
+    assert (r.clay_pct, r.sand_pct, r.silt_pct) == (25.0, 40.0, 35.0)
+    assert r.ph == pytest.approx(7.9) and r.soc_g_kg == 15.0 and r.nitrogen_g_kg == pytest.approx(1.2)
+    assert r.cec_cmol_kg == 18.0 and r.bdod_kg_dm3 == pytest.approx(1.4)
+    assert r.om_pct_est == pytest.approx(15.0 * 1.724 / 10) and r.texture_class == "loam"
+    assert r.clay_pct_p05 == pytest.approx(22.5) and r.clay_pct_p95 == pytest.approx(27.5)
+    assert r.valid_pixel_pct == pytest.approx(78.125) and bool(r.low_coverage)
+    assert not silver.validate_soil(soil, 1)
+
+
+def test_validations_catch_problems():
+    soil = silver.build_soil(soil_zonal())
+    soil.loc[0, "ph"] = 11.0
+    soil.loc[1, "sand_pct"] = 80.0
+    errors = silver.validate_soil(pd.concat([soil, soil.iloc[[0]]]), 1)
+    assert any("duplicated" in e for e in errors) and any("soil.ph" in e for e in errors)
+    assert any("95-105" in e for e in errors) and any("rows, expected" in e for e in errors)
+
+    days = [d.strftime("%Y%m%d") for d in pd.date_range("2016-01-01", "2016-12-31")]
+    series = {"k": silver.power_json_to_daily(power_response(days=days))}
+    good = silver.build_power_daily(series, cells_frame(), 2016, 2016)
+    assert not silver.validate_power_daily(good, 2, 2016, 2016)
+    bad = good.copy()
+    bad.loc[0, "tmax_c"] = 0.0          # below tmin
+    bad.loc[1, "precip_mm"] = -999.0    # fill value left
+    errors = silver.validate_power_daily(bad.iloc[:-40], 2, 2016, 2016)
+    assert any("tmax < tmin" in e for e in errors) and any("fill values" in e for e in errors)
+    assert any("coverage" in e for e in errors) and any("precip_mm" in e for e in errors)

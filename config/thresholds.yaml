@@ -1,0 +1,15 @@
+# Umbrales = parámetros de diseño (no hechos científicos). Los revisa SCI.
+analysis_window: {start_year: 2016, end_year: 2025}   # ventana común a todas las fuentes
+raw_period: {start: "1991-01-01", end: "2025-12-31"}  # lo que se baja de POWER a raw
+frost_c: 0.0
+frost_hard_c: -2.0
+hot_c: [30, 32, 35, 38]
+heavy_rain_mm: 25.0
+dry_day_mm: 1.0
+water_stress_pctl: 20
+bare_ndvi: 0.25
+windy_ms: 10.0                 # verificar con SCI
+lapse_rate_c_per_km: 6.5       # corrección de temperatura por altura (estimación)
+vulnerable: {percentile: 75, min_prob: 0.2}
+max_gap_interp_days: 2
+max_null_frac_decade: 0.30

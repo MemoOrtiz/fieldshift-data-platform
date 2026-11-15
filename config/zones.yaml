@@ -1,0 +1,23 @@
+# Zonas del piloto. bbox = [lon_min, lat_min, lon_max, lat_max] en WGS84.
+# Rectángulos aproximados: confirmar en el mapa con TL/SCI.
+zones:
+  - zone_id: coah-sureste
+    name: Sureste
+    state: Coahuila
+    municipalities: [Saltillo, Arteaga, General Cepeda]
+    bbox: [-101.6, 25.2, -100.7, 25.6]
+  - zone_id: coah-laguna
+    name: La Laguna
+    state: Coahuila
+    municipalities: [Torreón, Matamoros, Francisco I. Madero, San Pedro]
+    bbox: [-103.5, 25.45, -102.9, 25.85]
+  - zone_id: coah-norte
+    name: Norte (Cinco Manantiales)
+    state: Coahuila
+    municipalities: [Allende, Nava, Morelos, Zaragoza]
+    bbox: [-101.0, 28.15, -100.6, 28.55]
+  - zone_id: coah-centro
+    name: Centro-Desierto
+    state: Coahuila
+    municipalities: [Cuatro Ciénegas, San Buenaventura, Frontera]
+    bbox: [-102.2, 26.85, -101.4, 27.15]
