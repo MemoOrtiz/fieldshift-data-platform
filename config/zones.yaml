@@ -1,23 +1,44 @@
-# Zonas del piloto. bbox = [lon_min, lat_min, lon_max, lat_max] en WGS84.
-# Rectángulos aproximados: confirmar en el mapa con TL/SCI.
+# Cobertura: todo Coahuila (decisión C2 del handoff 2026-11-15).
+# bbox = [lon_min, lat_min, lon_max, lat_max] en WGS84.
+#
+# state.bbox: rectángulo que ENCIERRA al estado, sin recortar al contorno. Extremos = mín/máx de los 38
+#   municipios (INEGI, "Compendio de información geográfica municipal 2010", coordenadas extremas):
+#   lat 24°33' a 29°53' N (24.55 - 29.884, redondeado hacia afuera), lon 99°51' a 103°58' W (-103.967 - -99.85).
+#   Incluye partes de Nuevo León, Tamaulipas, Chihuahua, Durango, Zacatecas y Texas (EE. UU.): esas celdas
+#   existen en la malla pero no son Coahuila; se asignan a la región más cercana (decisión C3).
+#
+# zones: 5 regiones, rectángulos APROXIMADOS (sin límites municipales de INEGI). Las etiquetas "municipios"
+#   son indicativas: una celda de 9 km puede cruzar el límite entre regiones. Cada celda pertenece a UNA región:
+#   la primera de la lista cuyo bbox contiene el centroide (intervalo [min, max)); si ninguna lo contiene,
+#   la región más cercana. Las 5 regiones teselan el rectángulo del estado sin traslape.
+state:
+  name: Coahuila
+  bbox: [-103.967, 24.55, -99.85, 29.884]
+  source: INEGI, Compendio de información geográfica municipal 2010 (38 municipios, coordenadas extremas)
+
 zones:
   - zone_id: coah-sureste
     name: Sureste
     state: Coahuila
-    municipalities: [Saltillo, Arteaga, General Cepeda]
-    bbox: [-101.6, 25.2, -100.7, 25.6]
+    municipalities: [Saltillo, Arteaga, Ramos Arizpe, General Cepeda, Parras]
+    bbox: [-102.4, 24.55, -99.85, 26.3]
   - zone_id: coah-laguna
     name: La Laguna
     state: Coahuila
-    municipalities: [Torreón, Matamoros, Francisco I. Madero, San Pedro]
-    bbox: [-103.5, 25.45, -102.9, 25.85]
-  - zone_id: coah-norte
-    name: Norte (Cinco Manantiales)
-    state: Coahuila
-    municipalities: [Allende, Nava, Morelos, Zaragoza]
-    bbox: [-101.0, 28.15, -100.6, 28.55]
+    municipalities: [Torreón, Matamoros, Francisco I. Madero, San Pedro, Viesca]
+    bbox: [-103.967, 24.55, -102.4, 26.3]
   - zone_id: coah-centro
     name: Centro-Desierto
     state: Coahuila
-    municipalities: [Cuatro Ciénegas, San Buenaventura, Frontera]
-    bbox: [-102.2, 26.85, -101.4, 27.15]
+    municipalities: [Cuatro Ciénegas, San Buenaventura, Frontera, Monclova, Ocampo, Sierra Mojada]
+    bbox: [-103.967, 26.3, -101.4, 29.884]
+  - zone_id: coah-carbonifera
+    name: Carbonífera
+    state: Coahuila
+    municipalities: [Sabinas, Múzquiz, San Juan de Sabinas, Progreso]
+    bbox: [-101.4, 26.3, -99.85, 28.0]
+  - zone_id: coah-norte
+    name: Norte (Cinco Manantiales)
+    state: Coahuila
+    municipalities: [Piedras Negras, Allende, Nava, Morelos, Zaragoza, Acuña]
+    bbox: [-101.4, 28.0, -99.85, 29.884]

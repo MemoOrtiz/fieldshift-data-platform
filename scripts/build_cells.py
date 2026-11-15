@@ -1,4 +1,4 @@
-"""Build data/cells.csv, data/points.csv (AppEEARS point upload) and data/cells.geojson from config/zones.yaml."""
+"""Build data/cells.csv and data/cells.geojson (all of Coahuila, one zone per cell) from config/zones.yaml."""
 import csv
 import json
 from collections import Counter
@@ -8,8 +8,8 @@ import yaml
 
 from ingest.common import grid
 
-zones = yaml.safe_load(Path("config/zones.yaml").read_text())["zones"]
-cells = grid.cells_for_zones(zones)
+config = yaml.safe_load(Path("config/zones.yaml").read_text())
+cells = grid.cells_for_config(config)
 out = Path("data")
 out.mkdir(exist_ok=True)
 
@@ -17,11 +17,6 @@ with open(out / "cells.csv", "w", newline="") as f:
     w = csv.DictWriter(f, fieldnames=list(cells[0]))
     w.writeheader()
     w.writerows(cells)
-
-with open(out / "points.csv", "w", newline="") as f:
-    w = csv.writer(f)
-    w.writerow(["ID", "Latitude", "Longitude"])
-    w.writerows([c["cell_id"], c["lat"], c["lon"]] for c in cells)
 
 features = [
     {

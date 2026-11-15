@@ -75,13 +75,25 @@ def cells_in_bbox(lon_min: float, lat_min: float, lon_max: float, lat_max: float
     return out
 
 
-def cells_for_zones(zones: list[dict]) -> list[dict]:
-    """All cells of a list of zones (config/zones.yaml); a cell belongs to the first zone that claims it."""
-    seen: set[str] = set()
-    out = []
+def _bbox_distance(lon: float, lat: float, bbox: list[float]) -> float:
+    """Euclidean distance in degrees from a point to a lon/lat rectangle (0 if inside). Used only to break ties."""
+    lon_min, lat_min, lon_max, lat_max = bbox
+    return math.hypot(max(lon_min - lon, 0, lon - lon_max), max(lat_min - lat, 0, lat - lat_max))
+
+
+def assign_zone(lon: float, lat: float, zones: list[dict]) -> str:
+    """One zone per point: the first zone whose bbox contains it (half-open [min, max)); otherwise the nearest."""
     for z in zones:
-        for c in cells_in_bbox(*z["bbox"]):
-            if c["cell_id"] not in seen:
-                seen.add(c["cell_id"])
-                out.append({"zone_id": z["zone_id"], **c})
-    return out
+        lon_min, lat_min, lon_max, lat_max = z["bbox"]
+        if lon_min <= lon < lon_max and lat_min <= lat < lat_max:
+            return z["zone_id"]
+    return min(zones, key=lambda z: _bbox_distance(lon, lat, z["bbox"]))["zone_id"]
+
+
+def cells_for_config(config: dict) -> list[dict]:
+    """All cells covering config["state"]["bbox"] (centroid inside), each assigned to exactly one zone."""
+    zones = config["zones"]
+    return [
+        {"zone_id": assign_zone(c["lon"], c["lat"], zones), **c}
+        for c in cells_in_bbox(*config["state"]["bbox"])
+    ]
