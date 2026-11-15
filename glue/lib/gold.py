@@ -163,7 +163,7 @@ def validate_daily(daily: pd.DataFrame, n_cells: int, thresholds: dict) -> list:
 
 
 def build_sources(access_date: str, thresholds: dict, has_elevation: bool) -> pd.DataFrame:
-    """sources: attribution of every dataset behind gold. `status`: in_use | pending."""
+    """sources: attribution of every dataset behind gold. `status`: in_use | pending | not_used."""
     w = thresholds["analysis_window"]
     period = "{}-{}".format(w["start_year"], w["end_year"])
     rows = [
@@ -190,12 +190,16 @@ def build_sources(access_date: str, thresholds: dict, has_elevation: bool) -> pd
          "organization": "NASA JPL / GSFC, NSIDC DAAC", "product_version": "SPL4SMGP.008 (vía AppEEARS)",
          "url": "https://nsidc.org/data/spl4smgp", "resolution": "9 km, cada 3 h", "period": period,
          "license": "Datos abiertos de la NASA", "data_class": "observación asimilada en modelo",
-         "status": "pending", "used_for": "humedad de raíz (reemplazará a GWETROOT)"},
+         "status": "not_used",
+         "used_for": ("no se integra en el MVP: AppEEARS no entregó datos a tiempo; la humedad de raíz "
+                      "sale de POWER GWETROOT (modelo, ~55 km)")},
         {"source_id": "modis_ndvi", "name": "MODIS/Terra Vegetation Indices 16-Day",
          "organization": "NASA LP DAAC", "product_version": "MOD13Q1.061 (vía AppEEARS)",
          "url": "https://lpdaac.usgs.gov/products/mod13q1v061/", "resolution": "250 m, 16 días",
          "period": period, "license": "Datos abiertos de la NASA", "data_class": "observación",
-         "status": "pending", "used_for": "suelo descubierto (NDVI)"},
+         "status": "not_used",
+         "used_for": ("no se integra en el MVP: AppEEARS no entregó datos a tiempo; ndvi_mean, "
+                      "bare_obs y bare_prob quedan vacías")},
     ]
     out = pd.DataFrame(rows)
     out["access_date"] = access_date

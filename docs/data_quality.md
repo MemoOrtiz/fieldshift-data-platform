@@ -12,8 +12,8 @@
 | NASA POWER (clima diario) | En uso | 136 de 136 celdas, 1991-2025 en la serie diaria (indicadores 2016-2025), 0 días nulos | 12 cuadros de ~55 km para 136 celdas |
 | SoilGrids 2.0 (suelo) | En uso | 136 de 136 celdas, 3 profundidades, 0 nulos (incluye agua retenida `wv0033`/`wv1500`) | 6 celdas con menos del 80 % de píxeles válidos; agua retenida con incertidumbre alta |
 | Copernicus DEM GLO-90 (elevación y terreno) | En uso | 136 de 136 celdas, ~10,500 píxeles por celda | Fuente ESA, no NASA |
-| SMAP L4 (humedad) | Pendiente (AppEEARS en proceso) | — | Se usa humedad de modelo de POWER |
-| MODIS NDVI (vegetación) | Pendiente (AppEEARS en cola) | — | Columnas de suelo descubierto vacías |
+| SMAP L4 (humedad) | No se integra en el MVP | — | AppEEARS no entregó datos; se usa humedad de modelo de POWER |
+| MODIS NDVI (vegetación) | No se integra en el MVP | — | AppEEARS no entregó datos; columnas de suelo descubierto vacías |
 
 Todas las vistas tienen clave única (0 duplicados) y los conteos esperados: `v_cells` 136, `v_cell_profile`
 4,896, `v_cell_indicators` 48,960, `v_cell_year` 1,360, `v_cell_soil` 408, `v_cell_daily` 1,738,624, `v_cell_terrain` 136, `v_sources` 5.
@@ -142,8 +142,7 @@ contra la fuente original).
 
 ## 8. Pendientes de calidad
 
-1. Integrar SMAP y comparar el percentil propio con `sm_rootzone_pctl` (alerta si la correlación es < 0.8).
-2. Integrar NDVI y revisar cobertura de píxeles válidos por celda.
+1. SMAP y NDVI no se integran en el MVP (decisión C1); retomarlos solo si se reabre AppEEARS.
 3. Validar días con helada contra datos diarios de estación (CLICOM/SMN); confirmar el sesgo cálido de Tmax en Saltillo.
 4. Confirmar con SCI los umbrales (viento 10 m/s, calor 35 °C para vulnerabilidad, piso de 0.2) y los de terreno
    (bajío: 15 m bajo la media de 1 km y pendiente < 3 %).

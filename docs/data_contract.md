@@ -84,7 +84,7 @@ Todas (menos `v_sources`) traen `zone_id`: `coah-sureste`, `coah-laguna`, `coah-
 | `heavy_rain_prob` | double | Fracción de años con ≥ 1 día de lluvia > 25 mm |
 | `ws_prob` | double | Fracción de años con ≥ 1 día de estrés hídrico (percentil de humedad < 20) |
 | `windy_prob` | double | Fracción de años con ≥ 1 día de viento máximo > 10 m/s |
-| `bare_prob` | double | Suelo descubierto (NDVI < 0.25). **Vacío hasta integrar NDVI** |
+| `bare_prob` | double | Suelo descubierto (NDVI < 0.25). **Vacío: NDVI no se integra en el MVP** |
 | `precip_p10`, `precip_p50`, `precip_p90` | double | Percentiles entre años de la lluvia de la decena (mm) |
 | `et0_p50` | double | Mediana de la ET0 de la decena (mm) |
 | `smp_p10`, `smp_p50`, `smp_p90` | double | Percentiles entre años del percentil medio de humedad (0-100) |
@@ -109,9 +109,9 @@ Todas (menos `v_sources`) traen `zone_id`: `coah-sureste`, `coah-laguna`, `coah-
 | `ws_days` | bigint | Días con percentil de humedad < 20 |
 | `wind_max_ms` | double | Viento máximo a 10 m en la decena |
 | `windy_days` | bigint | Días con viento máximo > 10 m/s |
-| `ndvi_mean`, `bare_obs` | double, bigint | **Vacíos hasta integrar NDVI** |
+| `ndvi_mean`, `bare_obs` | double, bigint | **Vacíos: NDVI no se integra en el MVP** |
 | `precip_src` | varchar | `power` |
-| `sm_src` | varchar | `power_gwetroot` (humedad de modelo); pasará a `smap_l4` cuando se integre SMAP |
+| `sm_src` | varchar | `power_gwetroot` (humedad de modelo); SMAP no se integra en el MVP |
 | `temp_adj_applied` | boolean | `true` si se aplicó la corrección por altura |
 | `complete` | boolean | `false` si más del 30 % de los días de la decena no tenían dato |
 
@@ -172,8 +172,9 @@ orientación y bajío frío = *derivado/estimación* con parámetros de diseño 
 ### 3.7 `v_sources`
 
 `source_id`, `name`, `organization`, `product_version`, `url`, `resolution`, `period`, `access_date`,
-`license`, `data_class`, `status` (`in_use` | `pending`), `used_for`.
-Hoy: `nasa_power`, `soilgrids`, `copernicus_dem_glo90` en uso; `smap_l4` y `modis_ndvi` pendientes.
+`license`, `data_class`, `status` (`in_use` | `pending` | `not_used`), `used_for`.
+Hoy: `nasa_power`, `soilgrids`, `copernicus_dem_glo90` en uso; `smap_l4` y `modis_ndvi` en `not_used`
+(SMAP y NDVI no se integran en el MVP; la interfaz no debe presentarlos como fuentes activas).
 Nota: `nasa_power.period` dice la ventana de indicadores (2016-2025); la serie diaria cubre 1991-2025.
 
 ## 4. Limitaciones que la interfaz debe declarar
@@ -182,9 +183,9 @@ Nota: `nasa_power.period` dice la ventana de indicadores (2016-2025); la serie d
    por varias celdas (`climate_shared_by_n_cells`); solo la temperatura se diferencia por celda, mediante
    la corrección por altura, que es una **estimación** (6.5 °C/km fijo).
 2. **Lluvia, viento, radiación y humedad** son idénticos para todas las celdas de un mismo cuadro POWER.
-3. **Humedad del suelo:** por ahora de modelo (POWER GWETROOT), expresada como percentil. Con SMAP cambiará
-   `sm_src` y los valores de `smp_*` y `ws_*`.
-4. **Suelo descubierto (NDVI):** aún sin datos.
+3. **Humedad del suelo:** de modelo (POWER GWETROOT, ~55 km), expresada como percentil. SMAP no se integra
+   en el MVP.
+4. **Suelo descubierto (NDVI):** sin datos; NDVI no se integra en el MVP.
 5. **Ventana de 10 años:** una probabilidad de 0.1 significa "ocurrió 1 de 10 años".
 6. **Suelo:** SoilGrids es una estimación global a 250 m; sin fósforo, potasio ni micronutrientes.
    Recomendar análisis de laboratorio.
@@ -198,10 +199,10 @@ Nota: `nasa_power.period` dice la ventana de indicadores (2016-2025); la serie d
 
 ## 5. Qué cambia y qué rompe el contrato
 
-- **No rompe:** agregar columnas o vistas; publicar una versión nueva; que `sm_src` pase a `smap_l4`;
-  que `ndvi_mean`, `bare_obs` y `bare_prob` empiecen a traer valores.
+- **No rompe:** agregar columnas o vistas; publicar una versión nueva; que `sm_src` pase a `smap_l4` o
+  que `ndvi_mean`, `bare_obs` y `bare_prob` traigan valores en el futuro (hoy no está previsto).
 - **Rompe (se avisa antes):** renombrar o quitar una columna o vista, cambiar una unidad o un tipo.
-- **Próximas publicaciones previstas:** + SMAP (humedad), + NDVI (suelo descubierto).
+- **Próximas publicaciones previstas:** cobertura de todo Coahuila (más celdas, mismo esquema). SMAP y NDVI quedan fuera del MVP.
 
 ## 6. Ejemplos
 

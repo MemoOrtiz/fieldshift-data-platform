@@ -67,7 +67,7 @@ def test_indicators_year_and_validation(tables):
 def test_sources():
     src = gold.build_sources("2026-11-14", THR, has_elevation=True)
     assert src["source_id"].is_unique and {"nasa_power", "soilgrids", "copernicus_dem_glo90"} <= set(src.source_id)
-    assert src.set_index("source_id").loc["smap_l4", "status"] == "pending"
+    assert src.set_index("source_id").loc["smap_l4", "status"] == "not_used"
     assert src["access_date"].eq("2026-11-14").all()
 
 
