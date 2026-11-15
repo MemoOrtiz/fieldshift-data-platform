@@ -1,6 +1,11 @@
 """ingest_power: NASA POWER daily point API -> raw/power/ (one call per POWER cell, cached).
 
-Event (all optional): {"zones": ["coah-norte"], "start": "19910101", "end": "20251231", "force": false}
+Event (all optional): {"zones": ["coah-norte"], "start": "19910101", "end": "20251231", "force": false,
+                       "shard": 0, "n_shards": 4}
+All POWER cells (~55 km squares) that contain a 9 km cell centroid of data/cells.csv: 84 for Coahuila. A call
+takes ~5-10 s + PAUSE_S, so the whole grid in one invocation can hit the 15 min Lambda limit: split it with
+shard / n_shards (square i goes to shard i % n_shards). Squares already in raw (any ingest_date) are skipped,
+so re-running a shard resumes it.
 Output:
   raw/power/ingest_date=YYYY-MM-DD/{power_key}.json     response as-is
   raw/power/ingest_date=YYYY-MM-DD/{power_key}.request.json
@@ -63,11 +68,18 @@ def fetch(plat: float, plon: float, start: str, end: str) -> tuple[dict, bytes]:
     raise RuntimeError(f"POWER HTTP {r.status_code} for {plat},{plon}: {r.text[:200]}")
 
 
+def shard_of(items: list, shard: int, n_shards: int) -> list:
+    if n_shards < 1 or not 0 <= shard < n_shards:
+        raise ValueError(f"bad shard {shard} of {n_shards}")
+    return items[shard::n_shards]
+
+
 def handler(event, context=None):
     event = event or {}
     start, end = event.get("start", "19910101"), event.get("end", "20251231")
     cmap = cell_map(load_cells(event.get("zones")))
-    wanted = sorted({(m["power_cell_lat"], m["power_cell_lon"], m["power_key"]) for m in cmap})
+    wanted = shard_of(sorted({(m["power_cell_lat"], m["power_cell_lon"], m["power_key"]) for m in cmap}),
+                      int(event.get("shard", 0)), int(event.get("n_shards", 1)))
     existing = {k.rsplit("/", 1)[-1] for k in s3io.list_keys("raw/power/ingest_date=")}
     prefix = f"raw/power/ingest_date={s3io.today()}"
     fetched, cached = [], []
@@ -88,4 +100,5 @@ def handler(event, context=None):
     w.writerows(cmap)
     s3io.put_bytes("raw/power/cell_map.csv", buf.getvalue().encode(), "text/csv")
     s3io.put_bytes("raw/cells/cells.csv", CELLS_CSV.read_bytes(), "text/csv")
-    return {"power_cells": len(wanted), "fetched": fetched, "cached": cached, "cells": len(cmap)}
+    return {"power_cells": len(wanted), "shard": event.get("shard", 0), "fetched": fetched, "cached": cached,
+            "cells": len(cmap)}

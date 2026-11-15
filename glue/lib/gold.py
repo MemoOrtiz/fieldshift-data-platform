@@ -20,10 +20,54 @@ def hot_cols(thresholds: dict) -> list:
 
 
 def in_window(power_daily: pd.DataFrame, thresholds: dict) -> pd.DataFrame:
-    """Rows of power_daily inside analysis_window."""
+    """Rows of a daily table (per cell or per square) inside analysis_window."""
     w = thresholds["analysis_window"]
     year = pd.to_datetime(power_daily["date"]).dt.year
     return power_daily[(year >= int(w["start_year"])) & (year <= int(w["end_year"]))]
+
+
+# ---------- POWER squares -> 9 km cells (decision C4) ----------
+SQUARE_COLS = ["tmax_c", "tmin_c", "tmean_c", "precip_mm", "rad_mj_m2", "rh_pct", "wind_ms", "wind_max_ms",
+               "gwetroot_frac"]
+
+
+def expand_to_cells(square_daily: pd.DataFrame, cells: pd.DataFrame) -> pd.DataFrame:
+    """Per-cell daily series from the per-square table: each cell takes its square's series and subtracts its
+    temp_delta_c from the three temperatures. Same shape and values as the former silver power_daily.
+
+    cells needs: zone_id, cell_id, power_key, temp_delta_c, temp_adj_applied.
+    """
+    c = cells[["zone_id", "cell_id", "power_key", "temp_delta_c", "temp_adj_applied"]]
+    out = c.merge(square_daily[["power_key", "date"] + SQUARE_COLS], on="power_key", how="inner")
+    for t in ("tmax", "tmin", "tmean"):
+        out[f"{t}_adj_c"] = out[f"{t}_c"] - out["temp_delta_c"]
+    out["temp_adj_applied"] = out["temp_adj_applied"].astype(bool)
+    cols = (["zone_id", "cell_id", "date"] + SQUARE_COLS + ["tmax_adj_c", "tmin_adj_c", "tmean_adj_c",
+                                                             "temp_adj_applied"])
+    return out[cols].sort_values(["cell_id", "date"]).reset_index(drop=True)
+
+
+def build_indicators_batched(square_daily: pd.DataFrame, cells: pd.DataFrame, thresholds: dict,
+                             batch_size: int = 200, log=None):
+    """(indicators_decade, climatology_decade, indicators_year) for all cells, ~batch_size cells at a time.
+
+    The squares are cut to analysis_window first, so a batch holds batch_size x ~3,650 rows. Every function
+    below works one cell at a time, so the result does not depend on the batch size.
+    """
+    window = in_window(square_daily, thresholds)
+    cells = cells.sort_values("cell_id").reset_index(drop=True)
+    decs, clims, years = [], [], []
+    for start in range(0, len(cells), batch_size):
+        batch = cells.iloc[start:start + batch_size]
+        per_cell = expand_to_cells(window[window["power_key"].isin(set(batch["power_key"]))], batch)
+        dec = build_indicators_decade(per_cell, batch, thresholds)
+        decs.append(dec)
+        clims.append(build_climatology(dec, thresholds))
+        years.append(build_indicators_year(dec, thresholds))
+        if log:
+            log(f"indicators: cells {start + 1}-{start + len(batch)} of {len(cells)}")
+    return (pd.concat(decs, ignore_index=True), pd.concat(clims, ignore_index=True),
+            pd.concat(years, ignore_index=True))
 
 
 def build_indicators_decade(power_daily: pd.DataFrame, cells: pd.DataFrame, thresholds: dict) -> pd.DataFrame:
@@ -127,7 +171,11 @@ DAILY_COLS = ["zone_id", "cell_id", "date", "tmax_c", "tmin_c", "tmean_c", "tmax
 
 
 def build_daily(power_daily: pd.DataFrame, cells: pd.DataFrame) -> pd.DataFrame:
-    """daily: the full daily weather series per cell (raw_period, 1991-2025) for scenarios in the API.
+    """REFERENCE implementation of the view v_cell_daily (tests only; gold no longer stores it per cell).
+
+    Gold keeps power_square_daily (one series per POWER square) and v_cell_daily joins it with cells and
+    computes *_adj_c and et0_mm in SQL; tests/athena check that the SQL equals this function.
+    Input: the per-cell frame of expand_to_cells.
 
     `*_adj_c` are the elevation-adjusted temperatures used by the indicators; the raw POWER values stay
     next to them. Rain, wind, radiation and humidity are the values of the shared ~55 km POWER cell.
@@ -147,18 +195,31 @@ def build_daily(power_daily: pd.DataFrame, cells: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
-def validate_daily(daily: pd.DataFrame, n_cells: int, thresholds: dict) -> list:
-    """daily covers raw_period completely for every cell; ET0 is never negative."""
+def validate_square_daily(square: pd.DataFrame, cells: pd.DataFrame, thresholds: dict) -> list:
+    """power_square_daily covers raw_period for every square used by a cell; ET0 of the view can't be < 0.
+
+    ET0 (Hargreaves) is negative only if tmean_adj < -17.8 C, so the coldest square day minus the largest
+    cell correction must stay above it. Every cell must find its square (the view is an inner join).
+    """
     period = thresholds["raw_period"]
-    dates = pd.to_datetime(daily["date"])
+    dates = pd.to_datetime(square["date"])
     n_days = len(pd.date_range(period["start"], period["end"], freq="D"))
+    keys = set(cells["power_key"])
     errors = []
-    if len(daily) != n_cells * n_days:
-        errors.append(f"daily: {len(daily)} rows, expected {n_cells * n_days}")
+    if set(square["power_key"]) != keys:
+        errors.append(f"power_square_daily: squares {square['power_key'].nunique()} != "
+                      f"{len(keys)} used by cells")
+    if len(square) != len(keys) * n_days or square.duplicated(["power_key", "date"]).any():
+        errors.append(f"power_square_daily: {len(square)} rows, expected {len(keys)} x {n_days} unique")
     if dates.min() != pd.Timestamp(period["start"]) or dates.max() != pd.Timestamp(period["end"]):
-        errors.append(f"daily: dates {dates.min().date()}..{dates.max().date()}, expected raw_period")
-    if (daily["et0_mm"] < 0).any():
-        errors.append("daily: negative et0_mm")
+        errors.append(f"power_square_daily: dates {dates.min().date()}..{dates.max().date()}, "
+                      "expected raw_period")
+    coldest = square.groupby("power_key")["tmean_c"].min()
+    worst = (cells["power_key"].map(coldest) - cells["temp_delta_c"]).min()
+    if worst <= -17.8:
+        errors.append(f"cells: adjusted tmean down to {worst:.1f} C -> negative ET0 in v_cell_daily")
+    if cells["temp_delta_c"].isna().any():
+        errors.append("cells: temp_delta_c missing")
     return errors
 
 

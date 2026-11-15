@@ -1,10 +1,12 @@
 """ingest_soil: SoilGrids 2.0 WCS -> raw/soil/ (GeoTIFF as-is + zonal table per 9 km cell).
 
-One invocation per (zone, variable): {"zone_id": "coah-norte", "variable": "clay"}  (+ "force": true)
+One invocation per (1-degree block, variable): {"block": "N25_W102", "variable": "clay"}  (+ "force": true)
+Blocks: ingest/common/blocks.py (each cell in exactly one block; `python -m ingest.common.blocks` lists them).
 Output (values in SoilGrids native integer units; conversion happens in silver):
-  raw/soil/ingest_date=YYYY-MM-DD/zone={zone_id}/{coverage}.tif          9 files (3 depths x 3 stats)
-  raw/soil/ingest_date=YYYY-MM-DD/zone={zone_id}/{variable}.request.json
-  raw/soil_zonal/ingest_date=YYYY-MM-DD/{zone_id}_{variable}.parquet
+  raw/soil/ingest_date=YYYY-MM-DD/block={block}/{coverage}.tif          9 files (3 depths x 3 stats)
+  raw/soil/ingest_date=YYYY-MM-DD/block={block}/{variable}.request.json
+  raw/soil_zonal/ingest_date=YYYY-MM-DD/{block}_{variable}.parquet       (zone_id column per cell)
+The older per-zone files ({zone_id}_{variable}.parquet) are ignored by silver.
 Verified on 2026-11-14: native subset returns ~250 m pixels, int16, nodata not declared and 0 = masked.
 """
 from __future__ import annotations
@@ -16,11 +18,11 @@ import numpy as np
 import pandas as pd
 import rasterio
 import requests
-import yaml
 from pyproj import Transformer
 
 from ingest.common import grid, s3io
-from ingest.common.cells import CELLS_CSV, load_cells
+from ingest.common.blocks import cells_bbox, cells_of_block
+from ingest.common.cells import load_cells
 
 WCS = "https://maps.isric.org/mapserv"
 CRS_URI = "http://www.opengis.net/def/crs/EPSG/0/152160"
@@ -28,8 +30,7 @@ IGH = "+proj=igh +lon_0=0 +datum=WGS84 +units=m +no_defs"
 VARIABLES = ["clay", "sand", "silt", "soc", "nitrogen", "cec", "phh2o", "bdod", "wv0033", "wv1500"]
 DEPTHS = ["0-5cm", "5-15cm", "15-30cm"]
 STATS = ["mean", "Q0.05", "Q0.95"]
-PAD_DEG = 0.1
-ZONES_YAML = CELLS_CSV.parents[1] / "config" / "zones.yaml"
+PAD_DEG = 0.02   # beyond the cell polygons; pixels are kept only for the block's own cells
 
 _ll_to_igh = Transformer.from_crs(4326, IGH, always_xy=True)
 _igh_to_ease = Transformer.from_crs(IGH, 6933, always_xy=True)
@@ -88,24 +89,21 @@ def get_coverage(variable: str, coverage: str, box: tuple[int, int, int, int]) -
 
 
 def handler(event, context=None):
-    zone_id, variable = event["zone_id"], event["variable"]
+    block, variable = event["block"], event["variable"]
     if variable not in VARIABLES:
         raise ValueError(f"unknown variable {variable}")
-    zones = {z["zone_id"]: z for z in yaml.safe_load(ZONES_YAML.read_text())["zones"]}
-    cells = load_cells([zone_id])
-    if zone_id not in zones or not cells:
-        raise ValueError(f"unknown zone {zone_id}")
-    out_name = f"{zone_id}_{variable}.parquet"
+    cells = cells_of_block(load_cells(), block)
+    out_name = f"{block}_{variable}.parquet"
     if not event.get("force") and any(
         k.endswith("/" + out_name) for k in s3io.list_keys("raw/soil_zonal/ingest_date=")
     ):
-        return {"zone_id": zone_id, "variable": variable, "cached": True}
+        return {"block": block, "variable": variable, "cached": True}
 
-    lon0, lat0, lon1, lat1 = zones[zone_id]["bbox"]
-    box = igh_bbox(lon0 - PAD_DEG, lat0 - PAD_DEG, lon1 + PAD_DEG, lat1 + PAD_DEG)
+    box = igh_bbox(*cells_bbox(cells, PAD_DEG))
     wanted = {c["row"] * grid.N_COLS + c["col"]: c["cell_id"] for c in cells}
+    zone_of = {c["cell_id"]: c["zone_id"] for c in cells}
     day = s3io.today()
-    tif_prefix = f"raw/soil/ingest_date={day}/zone={zone_id}"
+    tif_prefix = f"raw/soil/ingest_date={day}/block={block}"
     frames, requests_log, codes = [], [], None
     for depth in DEPTHS:
         for stat in STATS:
@@ -125,11 +123,11 @@ def handler(event, context=None):
             time.sleep(0.5)
 
     table = pd.concat(frames, ignore_index=True)
-    table.insert(0, "zone_id", zone_id)
+    table.insert(0, "zone_id", table["cell_id"].map(zone_of))
     buf = io.BytesIO()
     table.to_parquet(buf, index=False)
     s3io.put_bytes(f"raw/soil_zonal/ingest_date={day}/{out_name}", buf.getvalue())
     s3io.put_json(f"{tif_prefix}/{variable}.request.json", requests_log)
     empty = int((table["n_valid"] == 0).sum())
-    return {"zone_id": zone_id, "variable": variable, "rows": len(table), "cells": len(cells),
+    return {"block": block, "variable": variable, "rows": len(table), "cells": len(cells),
             "rows_without_valid_pixels": empty, "min_pixels_per_cell": int(table["n_pixels"].min())}

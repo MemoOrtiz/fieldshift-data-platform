@@ -4,7 +4,7 @@ import pandas as pd
 import pytest
 import yaml
 
-from glue.lib import gold
+from glue.lib import gold, silver
 from glue.lib import indicators as ind
 
 with open("config/thresholds.yaml") as _f:
@@ -116,8 +116,6 @@ def test_long_series_keeps_indicators_in_window():
 
     daily = gold.build_daily(full, cells)
     assert pd.to_datetime(daily["date"]).min() == pd.Timestamp("1991-01-01")
-    assert not gold.validate_daily(daily, 1, THR)
-    assert gold.validate_daily(daily.iloc[1:], 1, THR)
     # daily ET0 summed per decade == ET0 of indicators_decade (no gaps in the synthetic series)
     d = daily.assign(dt=pd.to_datetime(daily["date"]))
     d = d[d["dt"].dt.year >= 2016]
@@ -126,3 +124,99 @@ def test_long_series_keeps_indicators_in_window():
     merged = sums.merge(dec_full[["year", "decade", "et0_mm"]], on=["year", "decade"], suffixes=("_d", "_dec"))
     assert len(merged) == 360
     np.testing.assert_allclose(merged["et0_mm_d"], merged["et0_mm_dec"], rtol=1e-12)
+
+
+# ---------- stage 2 (decision C4): per-square storage must give the same numbers as the per-cell path ----------
+def legacy_power_daily(series_by_key, cells, start_year, end_year, lapse_c_per_km=6.5):
+    """Verbatim copy of silver.build_power_daily as of commit a51690a (data_version 2026111501)."""
+    frames = []
+    for key, group in cells.groupby("power_key"):
+        s = series_by_key[key]
+        s = s[(s["date"].dt.year >= start_year) & (s["date"].dt.year <= end_year)]
+        for c in group.itertuples(index=False):
+            f = s.copy()
+            has_elev = pd.notna(c.cell_elev_m) and pd.notna(c.power_elev_m)
+            delta = lapse_c_per_km * (c.cell_elev_m - c.power_elev_m) / 1000.0 if has_elev else 0.0
+            f.insert(0, "zone_id", c.zone_id)
+            f.insert(1, "cell_id", c.cell_id)
+            f["tmax_adj_c"] = f["tmax_c"] - delta
+            f["tmin_adj_c"] = f["tmin_c"] - delta
+            f["tmean_adj_c"] = f["tmean_c"] - delta
+            f["temp_adj_applied"] = bool(has_elev)
+            frames.append(f)
+    out = pd.concat(frames, ignore_index=True)
+    return out.sort_values(["cell_id", "date"]).reset_index(drop=True)
+
+
+def square_series(seed, start="2013-01-01", end="2025-12-31"):
+    """Synthetic POWER square (silver columns) with gaps of 1, 2 and 5 days and a missing rain day."""
+    dates = pd.date_range(start, end, freq="D")
+    rng = np.random.default_rng(seed)
+    t = 14 + 11 * np.sin(2 * np.pi * (dates.day_of_year.to_numpy() - 100) / 365.0) + rng.normal(0, 3, len(dates))
+    df = pd.DataFrame({
+        "date": dates, "tmax_c": t + rng.uniform(4, 12, len(dates)), "tmin_c": t - rng.uniform(4, 12, len(dates)),
+        "tmean_c": t, "precip_mm": np.where(rng.random(len(dates)) < 0.12, rng.gamma(2, 7, len(dates)), 0.0),
+        "rad_mj_m2": rng.uniform(10, 30, len(dates)), "rh_pct": rng.uniform(10, 90, len(dates)),
+        "wind_ms": rng.uniform(1, 6, len(dates)), "wind_max_ms": rng.uniform(3, 15, len(dates)),
+        "gwetroot_frac": rng.uniform(0.1, 0.6, len(dates)),
+    })
+    for i, n in ((800, 1), (1500, 2), (2600, 5)):
+        df.loc[i:i + n - 1, ["tmax_c", "tmin_c", "tmean_c"]] = np.nan
+    df.loc[3000, "precip_mm"] = np.nan
+    return df
+
+
+@pytest.fixture(scope="module")
+def two_paths():
+    series = {"k1": square_series(1), "k2": square_series(2)}
+    cells_csv = pd.DataFrame({
+        "zone_id": ["za", "za", "zb", "zb", "zb"], "cell_id": ["c1", "c2", "c3", "c4", "c5"],
+        "row": [1, 1, 2, 2, 3], "col": [1, 2, 1, 2, 3], "lat": [25.43, 25.51, 27.9, 28.2, 29.7],
+        "lon": [-101.0] * 5, "geometry_wkt": ["P"] * 5, "level": ["cell_9km"] * 5, "resolution_m": [9008] * 5,
+    })
+    cmap = pd.DataFrame({"cell_id": cells_csv["cell_id"], "power_cell_lat": 0.0, "power_cell_lon": 0.0,
+                         "power_key": ["k1", "k1", "k1", "k2", "k2"]})
+    power_elev = {"k1": 1523.37, "k2": 412.9}
+    cell_elev = {"c1": 1789.123456, "c2": 1201.5, "c4": 377.77, "c5": 655.0}   # c3 without DEM
+    cells = silver.build_cells(cells_csv, cmap, power_elev, cell_elev, "dem", float(THR["lapse_rate_c_per_km"]))
+    legacy_cells = cells.assign(power_elev_m=cells["power_key"].map(power_elev))
+    old = legacy_power_daily(series, legacy_cells, 1991, 2025, float(THR["lapse_rate_c_per_km"]))
+    square = silver.build_power_square_daily(series, 1991, 2025)
+    return series, cells, old, square
+
+
+def test_expand_to_cells_equals_legacy_per_cell_series(two_paths):
+    _, cells, old, square = two_paths
+    new = gold.expand_to_cells(square, cells)
+    cols = ["zone_id", "cell_id", "date"] + gold.SQUARE_COLS + ["tmax_adj_c", "tmin_adj_c", "tmean_adj_c",
+                                                                 "temp_adj_applied"]
+    pd.testing.assert_frame_equal(old[cols], new[cols], check_exact=True)
+    assert new.loc[new.cell_id == "c3", "temp_adj_applied"].eq(False).all()
+    c3 = new[new.cell_id == "c3"]
+    assert (c3["tmin_adj_c"].fillna(-1e9) == c3["tmin_c"].fillna(-1e9)).all()        # no DEM -> raw values
+
+
+@pytest.mark.parametrize("batch_size", [1, 2, 200])
+def test_batched_indicators_equal_legacy_path(two_paths, batch_size):
+    _, cells, old, square = two_paths
+    dec0 = gold.build_indicators_decade(old, cells, THR)
+    clim0 = gold.build_climatology(dec0, THR)
+    year0 = gold.build_indicators_year(dec0, THR)
+    dec, clim, year = gold.build_indicators_batched(square, cells, THR, batch_size=batch_size)
+    for a, b, key in ((dec0, dec, ["cell_id", "year", "decade"]), (clim0, clim, ["cell_id", "decade"]),
+                      (year0, year, ["cell_id", "year"])):
+        a = a.sort_values(key).reset_index(drop=True)
+        b = b.sort_values(key).reset_index(drop=True)
+        pd.testing.assert_frame_equal(a, b, check_exact=True)
+    assert len(dec) == 5 * 10 * 36 and not gold.validate_gold(dec, clim, year, 5, THR)
+
+
+def test_validate_square_daily(two_paths):
+    _, cells, _, square = two_paths
+    thr = dict(THR, raw_period={"start": "2013-01-01", "end": "2025-12-31"})
+    assert not gold.validate_square_daily(square, cells, thr)
+    errors = gold.validate_square_daily(square[square.power_key == "k1"], cells, thr)
+    assert any("squares" in e for e in errors) and any("rows, expected" in e for e in errors)
+    cold = cells.copy()
+    cold.loc[0, "temp_delta_c"] = 40.0           # absurd correction -> tmean_adj below -17.8 C
+    assert any("negative ET0" in e for e in gold.validate_square_daily(square, cold, thr))

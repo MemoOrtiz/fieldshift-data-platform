@@ -15,11 +15,6 @@ def power_response(days=("20151231", "20160101", "20160102"), elev=1500.0, **ove
     return {"geometry": {"coordinates": [-101.25, 25.5, elev]}, "properties": {"parameter": params}}
 
 
-def cells_frame(cell_elev=np.nan):
-    return pd.DataFrame({"zone_id": ["z", "z"], "cell_id": ["c1", "c2"], "power_key": ["k", "k"],
-                         "power_elev_m": [1500.0, 1500.0], "cell_elev_m": [cell_elev, np.nan]})
-
-
 def test_power_json_to_daily_fill_and_names():
     data = power_response(PRECTOTCORR={"20151231": -999.0, "20160101": 3.5, "20160102": 0.0})
     df = silver.power_json_to_daily(data)
@@ -31,15 +26,13 @@ def test_power_json_to_daily_fill_and_names():
         silver.power_json_to_daily({"properties": {"parameter": {"T2M": {}}}})
 
 
-def test_build_power_daily_window_sharing_and_lapse():
-    series = {"k": silver.power_json_to_daily(power_response())}
-    out = silver.build_power_daily(series, cells_frame(cell_elev=2000.0), 2016, 2025, 6.5)
-    assert len(out) == 4 and out["date"].min() == pd.Timestamp("2016-01-01")      # 2015 dropped, 2 cells
-    c1, c2 = out[out.cell_id == "c1"], out[out.cell_id == "c2"]
-    assert c1["tmin_adj_c"].iloc[0] == pytest.approx(5.0 - 3.25) and c1["temp_adj_applied"].all()
-    assert c1["tmin_c"].iloc[0] == 5.0                                           # raw value kept
-    assert c2["tmin_adj_c"].iloc[0] == 5.0 and not c2["temp_adj_applied"].any()  # no SRTM yet -> raw
-    assert not silver.check_unique(out, ["cell_id", "date"], "power_daily")
+def test_build_power_square_daily_window():
+    series = {"k2": silver.power_json_to_daily(power_response()), "k1": silver.power_json_to_daily(power_response())}
+    out = silver.build_power_square_daily(series, 2016, 2025)
+    assert len(out) == 4 and out["date"].min() == pd.Timestamp("2016-01-01")      # 2015 dropped, 2 squares
+    assert out["power_key"].tolist() == ["k1", "k1", "k2", "k2"] and "cell_id" not in out.columns
+    assert out["tmin_c"].iloc[0] == 5.0
+    assert not silver.check_unique(out, ["power_key", "date"], "power_square_daily")
 
 
 def test_build_cells_and_zones():
@@ -54,6 +47,10 @@ def test_build_cells_and_zones():
     with_elev = silver.build_cells(cells_csv, cmap, {"k1": 1500.0, "k2": 300.0}, {"c1": 1800.0}, "dem")
     assert with_elev["cell_elev_m"].tolist()[0] == 1800.0 and with_elev["cell_elev_m"].isna().sum() == 2
     assert with_elev["cell_elev_source"].iloc[0] == "dem" and with_elev["cell_elev_source"].isna().sum() == 2
+    # elevation correction: 6.5 C/km x (1800 - 1500) m = 1.95 C to subtract; 0 and not applied without DEM
+    assert with_elev["temp_delta_c"].tolist() == [6.5 * (1800.0 - 1500.0) / 1000.0, 0.0, 0.0]
+    assert with_elev["temp_adj_applied"].tolist() == [True, False, False]
+    assert with_elev["lapse_c_per_km"].eq(6.5).all() and cells["temp_delta_c"].eq(0.0).all()
     zones = silver.build_zones([{"zone_id": "z", "name": "Z", "state": "Coahuila", "municipalities": ["A", "B"],
                                  "bbox": [-102, 25, -101, 26]}], cells)
     assert zones.loc[0, "n_cells"] == 2 and zones.loc[0, "municipalities"] == "A, B"
@@ -110,14 +107,16 @@ def test_validations_catch_problems():
 
     days = [d.strftime("%Y%m%d") for d in pd.date_range("2016-01-01", "2016-12-31")]
     series = {"k": silver.power_json_to_daily(power_response(days=days))}
-    good = silver.build_power_daily(series, cells_frame(), 2016, 2016)
-    assert not silver.validate_power_daily(good, 2, 2016, 2016)
+    good = silver.build_power_square_daily(series, 2016, 2016)
+    assert not silver.validate_power_square_daily(good, {"k"}, 2016, 2016)
     bad = good.copy()
     bad.loc[0, "tmax_c"] = 0.0          # below tmin
     bad.loc[1, "precip_mm"] = -999.0    # fill value left
-    errors = silver.validate_power_daily(bad.iloc[:-40], 2, 2016, 2016)
+    errors = silver.validate_power_square_daily(bad.iloc[:-40], {"k"}, 2016, 2016)
     assert any("tmax < tmin" in e for e in errors) and any("fill values" in e for e in errors)
-    assert any("coverage" in e for e in errors) and any("precip_mm" in e for e in errors)
+    assert any("squares x" in e for e in errors) and any("precip_mm" in e for e in errors)
+    errors = silver.validate_power_square_daily(good, {"k", "other"}, 2016, 2016)
+    assert any("missing ['other']" in e for e in errors)
 
 
 def test_build_and_validate_terrain():

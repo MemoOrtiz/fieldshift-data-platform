@@ -1,16 +1,19 @@
-"""ingest_elevation: Copernicus DEM GLO-90 (public on AWS Open Data) -> mean elevation per 9 km cell.
+"""ingest_elevation: Copernicus DEM GLO-90 (public on AWS Open Data) -> elevation and terrain per 9 km cell.
 
-Fast path for the elevation while the AppEEARS SRTM task is queued. Source: ESA Copernicus DEM GLO-90
-(not NASA), 3 arc-second (~90 m), EPSG:4326, 1 x 1 degree COG tiles, no account needed.
-Event (optional): {"zones": ["coah-norte"], "force": true}
-Terrain mode: {"terrain": true} reads the tiles already in raw (no new download), builds one mosaic per
-zone (so slope and the 1 km window are not cut at tile edges) and writes cell_terrain.parquet next to them:
-elevation stats, slope mean/P90, dominant aspect and cold-air pooling share (estimate), per cell.
+Source: ESA Copernicus DEM GLO-90 (not NASA), 3 arc-second (~90 m), EPSG:4326, 1 x 1 degree COG tiles, no
+account needed. Work is split in 1-degree blocks (ingest/common/blocks.py; each cell in exactly one block):
+  {"block": "N25_W102"}                    downloads the tiles of the block that are not yet in raw (any
+                                           ingest_date) and writes cell_elevation_{block}.parquet (+ "force")
+  {"block": "N25_W102", "terrain": true}   reads the tiles from raw (no download), builds one mosaic around the
+                                           block (so slope and the 1 km window are not cut at tile edges) and
+                                           writes cell_terrain_{block}.parquet: elevation stats, slope mean/P90,
+                                           dominant aspect and cold-air pooling share (estimate), per cell
 Output:
-  raw/elevation/ingest_date=YYYY-MM-DD/tiles/{tile}.tif        tiles as-is
-  raw/elevation/ingest_date=YYYY-MM-DD/cell_elevation.parquet  one row per cell
-  raw/elevation/ingest_date=YYYY-MM-DD/request.json
-  raw/elevation/ingest_date=YYYY-MM-DD/cell_terrain.parquet   (terrain mode, same ingest_date as tiles)
+  raw/elevation/ingest_date=YYYY-MM-DD/tiles/{tile}.tif                 tiles as-is
+  raw/elevation/ingest_date=YYYY-MM-DD/cell_elevation_{block}.parquet   one row per cell of the block
+  raw/elevation/ingest_date=YYYY-MM-DD/cell_terrain_{block}.parquet
+  (+ .request.json next to each). The older cell_elevation.parquet / cell_terrain.parquet (per zone run) are
+  ignored by silver.
 """
 from __future__ import annotations
 
@@ -27,6 +30,7 @@ from rasterio.io import MemoryFile
 from rasterio.merge import merge
 
 from ingest.common import grid, s3io, terrain
+from ingest.common.blocks import cells_bbox, cells_of_block
 from ingest.common.cells import CELLS_CSV, load_cells
 
 BASE = "https://copernicus-dem-90m.s3.amazonaws.com"
@@ -84,15 +88,6 @@ def combine(parts: list[pd.DataFrame]) -> pd.DataFrame:
     })
 
 
-def cells_bbox(cells: list[dict], pad: float) -> tuple[float, float, float, float]:
-    lons, lats = [], []
-    for c in cells:
-        ring = grid.cell_polygon(c["row"], c["col"])
-        lons += [p[0] for p in ring]
-        lats += [p[1] for p in ring]
-    return min(lons) - pad, min(lats) - pad, max(lons) + pad, max(lats) + pad
-
-
 def snap_bounds(bounds, transform) -> tuple[float, float, float, float]:
     """Expands bounds to the pixel grid of the tiles, so merge() never resamples."""
     a, e, c, f = transform.a, transform.e, transform.c, transform.f
@@ -103,8 +98,8 @@ def snap_bounds(bounds, transform) -> tuple[float, float, float, float]:
     return left, bottom, right, top
 
 
-def zone_terrain(tile_bytes: list[bytes], cells: list[dict], params: dict) -> pd.DataFrame:
-    """Pixel table (code, elev, slope_pct, sector, cold_pool) of one zone's cells from its tile mosaic."""
+def block_terrain(tile_bytes: list[bytes], cells: list[dict], params: dict) -> pd.DataFrame:
+    """Pixel table (code, elev, slope_pct, sector, cold_pool) of one block's cells from its tile mosaic."""
     files = [MemoryFile(b) for b in tile_bytes]
     datasets = [f.open() for f in files]
     try:
@@ -126,43 +121,54 @@ def zone_terrain(tile_bytes: list[bytes], cells: list[dict], params: dict) -> pd
                          "sector": px["sector"][mask], "cold_pool": px["cold_pool"][mask]})
 
 
-def terrain_handler(event: dict) -> dict:
-    params = yaml.safe_load(THRESHOLDS_YAML.read_text())["terrain"]
-    tile_keys = sorted(k for k in s3io.list_keys("raw/elevation/ingest_date=") if "/tiles/" in k)
-    if not tile_keys:
-        raise RuntimeError("no DEM tiles in raw/elevation/; run ingest_elevation first")
-    day_prefix = tile_keys[-1].split("/tiles/")[0]
-    tiles = {k.rsplit("/", 1)[-1][:-4]: k for k in tile_keys if k.startswith(day_prefix + "/")}
-    out_key = f"{day_prefix}/cell_terrain.parquet"
-    if not event.get("force") and out_key in s3io.list_keys(out_key):
-        return {"cached": True, "key": out_key}
+def tile_index() -> dict[str, str]:
+    """{tile name: key} of the DEM tiles already in raw, keeping the latest ingest_date of each tile."""
+    keys = sorted(k for k in s3io.list_keys("raw/elevation/ingest_date=") if "/tiles/" in k and k.endswith(".tif"))
+    return {k.rsplit("/", 1)[-1][:-4]: k for k in keys}
 
-    cells = load_cells(event.get("zones"))
-    by_zone: dict[str, list[dict]] = {}
-    for c in cells:
-        by_zone.setdefault(c["zone_id"], []).append(c)
-    frames = []
-    for zone_cells in by_zone.values():
-        names = [tile_name(la, lo) for la, lo in tiles_for_cells(zone_cells)]
-        lon0, lat0, lon1, lat1 = cells_bbox(zone_cells, MOSAIC_PAD_DEG)
-        names += [tile_name(la, lo) for la in range(math.floor(lat0), math.floor(lat1) + 1)
-                  for lo in range(math.floor(lon0), math.floor(lon1) + 1)]
-        names = sorted({n for n in names if n in tiles})
-        frames.append(zone_terrain([s3io.get_bytes(tiles[n]) for n in names], zone_cells, params))
+
+def mosaic_tiles(cells: list[dict]) -> list[tuple[int, int]]:
+    """Tiles (lat_floor, lon_floor) needed for the padded mosaic around a set of cells."""
+    lon0, lat0, lon1, lat1 = cells_bbox(cells, MOSAIC_PAD_DEG)
+    return [(la, lo) for la in range(math.floor(lat0), math.floor(lat1) + 1)
+            for lo in range(math.floor(lon0), math.floor(lon1) + 1)]
+
+
+def put_parquet(key: str, df: pd.DataFrame) -> None:
+    buf = io.BytesIO()
+    df.reset_index(drop=True).to_parquet(buf, index=False)
+    s3io.put_bytes(key, buf.getvalue())
+
+
+def existing(name: str) -> bool:
+    return any(k.endswith("/" + name) for k in s3io.list_keys("raw/elevation/ingest_date="))
+
+
+def terrain_handler(event: dict) -> dict:
+    block = event["block"]
+    params = yaml.safe_load(THRESHOLDS_YAML.read_text())["terrain"]
+    out_name = f"cell_terrain_{block}.parquet"
+    if not event.get("force") and existing(out_name):
+        return {"block": block, "cached": True}
+    cells = cells_of_block(load_cells(), block)
+    tiles = tile_index()
+    names = sorted(n for n in (tile_name(*t) for t in mosaic_tiles(cells)) if n in tiles)  # missing = no land
+    if not names:
+        raise RuntimeError(f"no DEM tiles in raw for block {block}; run ingest_elevation {{'block': ...}} first")
+    px = block_terrain([s3io.get_bytes(tiles[n]) for n in names], cells, params)
 
     wanted = {c["row"] * grid.N_COLS + c["col"]: c for c in cells}
-    stats = terrain.aggregate_terrain(pd.concat(frames, ignore_index=True)).reindex(list(wanted))
+    stats = terrain.aggregate_terrain(px).reindex(list(wanted))
     if stats["elev_mean_m"].isna().any():
-        raise RuntimeError(f"{int(stats['elev_mean_m'].isna().sum())} cells without DEM pixels")
+        raise RuntimeError(f"{int(stats['elev_mean_m'].isna().sum())} cells without DEM pixels in {block}")
     stats.insert(0, "zone_id", [wanted[c]["zone_id"] for c in stats.index])
     stats.insert(1, "cell_id", [wanted[c]["cell_id"] for c in stats.index])
     stats["source_id"] = SOURCE_ID
-    buf = io.BytesIO()
-    stats.reset_index(drop=True).to_parquet(buf, index=False)
-    s3io.put_bytes(out_key, buf.getvalue())
-    s3io.put_json(f"{day_prefix}/cell_terrain.request.json", {"source": SOURCE_ID, "params": params,
-                                                              "tiles": sorted(tiles)})
-    return {"cells": len(stats), "key": out_key,
+    prefix = f"raw/elevation/ingest_date={s3io.today()}"
+    put_parquet(f"{prefix}/{out_name}", stats)
+    s3io.put_json(f"{prefix}/cell_terrain_{block}.request.json",
+                  {"source": SOURCE_ID, "params": params, "tiles": [tiles[n] for n in names]})
+    return {"block": block, "cells": len(stats),
             "slope_mean_pct": [round(float(stats["slope_mean_pct"].min()), 1),
                                round(float(stats["slope_mean_pct"].max()), 1)],
             "cold_pool_share_max": round(float(stats["cold_air_pooling_share"].max()), 3)}
@@ -170,24 +176,36 @@ def terrain_handler(event: dict) -> dict:
 
 def handler(event=None, context=None):
     event = event or {}
+    if "block" not in event:
+        raise ValueError('event needs {"block": "N25_W102"} (python -m ingest.common.blocks lists them)')
     if event.get("terrain"):
         return terrain_handler(event)
-    if not event.get("force") and any(
-        k.endswith("/cell_elevation.parquet") for k in s3io.list_keys("raw/elevation/ingest_date=")
-    ):
-        return {"cached": True}
-    cells = load_cells(event.get("zones"))
+    block = event["block"]
+    out_name = f"cell_elevation_{block}.parquet"
+    if not event.get("force") and existing(out_name):
+        return {"block": block, "cached": True}
+    cells = cells_of_block(load_cells(), block)
     wanted = {c["row"] * grid.N_COLS + c["col"]: c for c in cells}
+    tiles = tile_index()
     prefix = f"raw/elevation/ingest_date={s3io.today()}"
-    parts, urls = [], []
-    for lat_floor, lon_floor in tiles_for_cells(cells):
-        name = tile_name(lat_floor, lon_floor)
-        url = f"{BASE}/{name}/{name}.tif"
-        r = requests.get(url, timeout=120)
-        r.raise_for_status()
-        s3io.put_bytes(f"{prefix}/tiles/{name}.tif", r.content, "image/tiff")
-        urls.append(url)
-        with rasterio.open(io.BytesIO(r.content)) as ds:
+    # tiles of the padded mosaic too, so the terrain mode of this block finds everything in raw. Sorted as
+    # (lat, lon) tuples like the first per-zone run: same summation order -> bit-identical cell means.
+    needed = sorted(set(mosaic_tiles(cells)) | set(tiles_for_cells(cells)))
+    parts, urls, downloaded = [], [], []
+    for name in (tile_name(la, lo) for la, lo in needed):
+        if name in tiles:
+            body = s3io.get_bytes(tiles[name])
+        else:
+            url = f"{BASE}/{name}/{name}.tif"
+            r = requests.get(url, timeout=120)
+            if r.status_code in (403, 404):   # no tile = no land in that degree (only possible in the pad)
+                continue
+            r.raise_for_status()
+            body = r.content
+            s3io.put_bytes(f"{prefix}/tiles/{name}.tif", body, "image/tiff")
+            downloaded.append(name)
+        urls.append(f"{BASE}/{name}/{name}.tif")
+        with rasterio.open(io.BytesIO(body)) as ds:
             arr = ds.read(1).astype("float64")
             if ds.nodata is not None:
                 arr[arr == ds.nodata] = np.nan
@@ -195,13 +213,13 @@ def handler(event=None, context=None):
 
     stats = combine(parts).reindex(list(wanted))
     if stats["elev_mean_m"].isna().any():
-        raise RuntimeError(f"{int(stats['elev_mean_m'].isna().sum())} cells without DEM pixels")
+        raise RuntimeError(f"{int(stats['elev_mean_m'].isna().sum())} cells without DEM pixels in {block}")
     stats.insert(0, "zone_id", [wanted[c]["zone_id"] for c in stats.index])
     stats.insert(1, "cell_id", [wanted[c]["cell_id"] for c in stats.index])
     stats["source_id"] = SOURCE_ID
-    buf = io.BytesIO()
-    stats.reset_index(drop=True).to_parquet(buf, index=False)
-    s3io.put_bytes(f"{prefix}/cell_elevation.parquet", buf.getvalue())
-    s3io.put_json(f"{prefix}/request.json", {"source": SOURCE_ID, "urls": urls})
-    return {"cells": len(stats), "tiles": len(urls), "min_pixels": int(stats["n_pixels"].min()),
-            "elev_min_m": round(float(stats["elev_mean_m"].min())), "elev_max_m": round(float(stats["elev_mean_m"].max()))}
+    put_parquet(f"{prefix}/{out_name}", stats)
+    s3io.put_json(f"{prefix}/cell_elevation_{block}.request.json", {"source": SOURCE_ID, "urls": urls})
+    return {"block": block, "cells": len(stats), "tiles": len(urls), "downloaded": downloaded,
+            "min_pixels": int(stats["n_pixels"].min()),
+            "elev_min_m": round(float(stats["elev_mean_m"].min())),
+            "elev_max_m": round(float(stats["elev_mean_m"].max()))}

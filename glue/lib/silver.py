@@ -61,39 +61,33 @@ def power_elevation(data: dict) -> float:
     return float(data["geometry"]["coordinates"][2])
 
 
-def build_power_daily(series_by_key: dict, cells: pd.DataFrame, start_year: int, end_year: int,
-                      lapse_c_per_km: float = 6.5) -> pd.DataFrame:
-    """Silver power_daily: every 9 km cell gets the series of its POWER cell, inside the analysis window.
+def build_power_square_daily(series_by_key: dict, start_year: int, end_year: int) -> pd.DataFrame:
+    """Silver power_square_daily: ONE series per POWER cell (~55 km square), raw values, inside the years.
 
-    cells needs: zone_id, cell_id, power_key, power_elev_m, cell_elev_m (NaN until SRTM arrives).
-    Adjusted temperatures = raw - lapse * (cell_elev - power_elev); equal to raw while cell_elev_m is NaN
-    (temp_adj_applied = False).
+    Every 9 km cell of a square shares rain, wind, radiation, humidity and raw temperature (decision C4);
+    the per-cell elevation correction lives in silver cells (temp_delta_c) and is applied by gold / the views.
     """
     frames = []
-    for key, group in cells.groupby("power_key"):
+    for key in sorted(series_by_key):
         s = series_by_key[key]
-        s = s[(s["date"].dt.year >= start_year) & (s["date"].dt.year <= end_year)]
-        for c in group.itertuples(index=False):
-            f = s.copy()
-            has_elev = pd.notna(c.cell_elev_m) and pd.notna(c.power_elev_m)
-            delta = lapse_c_per_km * (c.cell_elev_m - c.power_elev_m) / 1000.0 if has_elev else 0.0
-            f.insert(0, "zone_id", c.zone_id)
-            f.insert(1, "cell_id", c.cell_id)
-            f["tmax_adj_c"] = f["tmax_c"] - delta
-            f["tmin_adj_c"] = f["tmin_c"] - delta
-            f["tmean_adj_c"] = f["tmean_c"] - delta
-            f["temp_adj_applied"] = bool(has_elev)
-            frames.append(f)
+        s = s[(s["date"].dt.year >= start_year) & (s["date"].dt.year <= end_year)].copy()
+        s.insert(0, "power_key", key)
+        frames.append(s)
     out = pd.concat(frames, ignore_index=True)
-    out["level"] = LEVEL
-    out["resolution_m"] = RESOLUTION_M
-    return out.sort_values(["cell_id", "date"]).reset_index(drop=True)
+    out["level"] = "power_cell"
+    return out.sort_values(["power_key", "date"]).reset_index(drop=True)
 
 
 # ---------- cells / zones ----------
 def build_cells(cells_csv: pd.DataFrame, cell_map: pd.DataFrame, power_elev: dict,
-                cell_elev: dict = None, cell_elev_source: str = None) -> pd.DataFrame:
-    """Silver cells: grid cell + its POWER cell, elevations and how many cells share that climate series."""
+                cell_elev: dict = None, cell_elev_source: str = None,
+                lapse_c_per_km: float = 6.5) -> pd.DataFrame:
+    """Silver cells: grid cell + its POWER cell, elevations and how many cells share that climate series.
+
+    temp_delta_c = lapse * (cell_elev - power_elev) / 1000 (degC to SUBTRACT from the POWER temperature);
+    0.0 and temp_adj_applied = False while the cell has no DEM elevation. Same float expression and order as
+    the former per-cell power_daily, so adjusted temperatures stay bit-identical.
+    """
     out = cells_csv.merge(cell_map[["cell_id", "power_cell_lat", "power_cell_lon", "power_key"]],
                           on="cell_id", how="left", validate="one_to_one")
     if out["power_key"].isna().any():
@@ -103,9 +97,15 @@ def build_cells(cells_csv: pd.DataFrame, cell_map: pd.DataFrame, power_elev: dic
     sources = [cell_elev_source if pd.notna(v) else None for v in out["cell_elev_m"]]
     out["cell_elev_source"] = pd.Series(sources, index=out.index, dtype="object")
     out["climate_shared_by_n_cells"] = out.groupby("power_key")["cell_id"].transform("count").astype("int64")
+    has_elev = out["cell_elev_m"].notna() & out["power_elev_m"].notna()
+    delta = lapse_c_per_km * (out["cell_elev_m"] - out["power_elev_m"]) / 1000.0
+    out["temp_delta_c"] = delta.where(has_elev, 0.0).astype("float64")
+    out["temp_adj_applied"] = has_elev.astype(bool)
+    out["lapse_c_per_km"] = float(lapse_c_per_km)
     cols = ["zone_id", "cell_id", "row", "col", "lat", "lon", "geometry_wkt", "cell_elev_m",
             "cell_elev_source", "power_cell_lat", "power_cell_lon", "power_key", "power_elev_m",
-            "climate_shared_by_n_cells", "level", "resolution_m"]
+            "climate_shared_by_n_cells", "temp_delta_c", "temp_adj_applied", "lapse_c_per_km",
+            "level", "resolution_m"]
     return out[cols]
 
 
@@ -247,21 +247,25 @@ def check_no_fill(df: pd.DataFrame, table: str) -> list:
     return [f"{table}: {bad} fill values (-999 / -9999) left"] if bad else []
 
 
-def validate_power_daily(df: pd.DataFrame, n_cells: int, start_year: int, end_year: int) -> list:
-    errors = check_unique(df, ["cell_id", "date"], "power_daily")
-    errors += check_ranges(df, "power_daily") + check_no_fill(df, "power_daily")
+def validate_power_square_daily(df: pd.DataFrame, power_keys: set, start_year: int, end_year: int,
+                                table: str = "power_square_daily") -> list:
+    """One full series per POWER square: unique key, every square and every day, ranges, no fill values."""
+    errors = check_unique(df, ["power_key", "date"], table)
+    errors += check_ranges(df, table) + check_no_fill(df, table)
     bad = int((df["tmax_c"] < df["tmin_c"]).sum())
     if bad:
-        errors.append(f"power_daily: {bad} days with tmax < tmin")
-    if df["cell_id"].nunique() != n_cells:
-        errors.append(f"power_daily: {df['cell_id'].nunique()} cells, expected {n_cells}")
-    days = df.assign(year=df["date"].dt.year).groupby(["cell_id", "year"])["date"].nunique()
-    expected = n_cells * (end_year - start_year + 1)
-    if len(days) != expected or int(days.min()) < 365:
-        errors.append(f"power_daily: coverage {len(days)}/{expected} cell-years, min {int(days.min())} days")
+        errors.append(f"{table}: {bad} days with tmax < tmin")
+    if set(df["power_key"]) != set(power_keys):
+        missing = sorted(set(power_keys) - set(df["power_key"]))
+        errors.append(f"{table}: {df['power_key'].nunique()} squares, expected {len(power_keys)}; "
+                      f"missing {missing[:5]}")
+    n_days = len(pd.date_range(f"{start_year}-01-01", f"{end_year}-12-31", freq="D"))
+    per_key = df.groupby("power_key")["date"].nunique()
+    if len(df) != len(power_keys) * n_days or (per_key != n_days).any():
+        errors.append(f"{table}: {len(df)} rows, expected {len(power_keys)} squares x {n_days} days")
     null_frac = df[["tmax_c", "tmin_c", "precip_mm"]].isna().mean().max()
     if null_frac > 0.05:
-        errors.append(f"power_daily: {null_frac:.1%} nulls in core variables")
+        errors.append(f"{table}: {null_frac:.1%} nulls in core variables")
     return errors
 
 
