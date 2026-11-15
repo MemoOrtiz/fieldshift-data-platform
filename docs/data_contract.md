@@ -1,9 +1,11 @@
 # Contrato de datos — Field Shift (gold en Athena)
 
 > **De:** ingeniería de datos (DATA). **Para:** backend (BE) y quien consuma los datos.
-> **Versión del contrato:** v1.1 (15-nov-2026, gold v1). **Datos publicados:** `data_version = 2026111501`.
-> Cambios desde v1 (no rompen nada): `v_cell_daily` 1991-2025 + `et0_mm`; vista nueva `v_cell_terrain`;
-> `v_cell_soil` + `wv0033_m3m3`, `wv1500_m3m3` (con `_p05`/`_p95`), `awc_mm_per_m`, `k_factor`.
+> **Versión del contrato:** v2 (15-nov-2026, Coahuila completo). **Datos publicados:** `data_version = 2026111507`.
+> Cambios desde v1.1 (**no rompen nada**: mismas vistas, columnas, tipos y unidades): cobertura de **todo
+> Coahuila** (136 → **2,992 celdas**, 4 → **5 regiones**, se suma `coah-carbonifera`); las 136 celdas anteriores
+> conservan su `cell_id` e indicadores idénticos. SMAP y NDVI siguen fuera del MVP.
+> Historia: v1.1 (`2026111501`) sumó `v_cell_daily` 1991-2025 + `et0_mm`, `v_cell_terrain` y agua/K en `v_cell_soil`.
 > Si algo aquí no coincide con lo que devuelve Athena, manda Athena y avísanos.
 
 ## 1. Cómo conectarse
@@ -15,6 +17,14 @@
 | Base de datos (`ATHENA_DATABASE`) | `fieldshift_gold` |
 | Versión vigente (`DATA_VERSION_PARAMETER`) | parámetro SSM `/fieldshift/data_version` (formato `YYYYMMDDHH`, UTC) |
 | Permisos | política IAM administrada `fieldshift-gold-read` (solo lectura); ver `docs/data_access.md` |
+
+**La API vive en us-east-1 y los datos en us-west-2.** Los clientes de Athena y SSM se crean con la región de
+los datos explícita; si se omite, boto3 usa la región de la Lambda y no encuentra el workgroup ni el parámetro:
+
+```python
+athena = boto3.client("athena", region_name="us-west-2")
+ssm = boto3.client("ssm", region_name="us-west-2")
+```
 
 **Reglas de uso**
 - Consultar **solo las vistas `v_*`**. Las tablas de gold y todo silver son internos y pueden cambiar.
@@ -49,16 +59,35 @@
 
 | Vista | Grano (clave) | Filas | Para qué |
 |---|---|---|---|
-| `v_cells` | `cell_id` | 136 | Polígono → celda; `OUT_OF_REGION` si no existe |
-| `v_cell_profile` | `cell_id, decade` | 4,896 | Perfil agroclimático y decenas vulnerables |
-| `v_cell_indicators` | `cell_id, year, decade` | 48,960 | Puntaje por año histórico |
-| `v_cell_year` | `cell_id, year` | 1,360 | Series anuales |
-| `v_cell_soil` | `cell_id, depth_cm` | 408 | Reglas de pH y textura, salud del suelo |
-| `v_cell_daily` | `cell_id, date` | 1,738,624 | Serie diaria 1991-2025 para escenarios, heladas, viento y demanda de agua |
-| `v_cell_terrain` | `cell_id` | 136 | Elevación, pendiente, orientación y bajíos fríos |
+| `v_cells` | `cell_id` | 2,992 | Polígono → celda; `OUT_OF_REGION` si no existe |
+| `v_cell_profile` | `cell_id, decade` | 107,712 | Perfil agroclimático y decenas vulnerables |
+| `v_cell_indicators` | `cell_id, year, decade` | 1,077,120 | Puntaje por año histórico |
+| `v_cell_year` | `cell_id, year` | 29,920 | Series anuales |
+| `v_cell_soil` | `cell_id, depth_cm` | 8,976 | Reglas de pH y textura, salud del suelo |
+| `v_cell_daily` | `cell_id, date` | 38,249,728 | Serie diaria 1991-2025 para escenarios, heladas, viento y demanda de agua |
+| `v_cell_terrain` | `cell_id` | 2,992 | Elevación, pendiente, orientación y bajíos fríos |
 | `v_sources` | `source_id` | 5 | Atribuciones (`GET /sources`) |
 
-Todas (menos `v_sources`) traen `zone_id`: `coah-sureste`, `coah-laguna`, `coah-norte`, `coah-centro`.
+Todas (menos `v_sources`) traen `zone_id`. **Siempre filtrar por `cell_id`**: ninguna vista está pensada para
+leerse completa desde la API (`v_cell_daily` completa son 38 millones de filas).
+
+**Cobertura y regiones.** La malla cubre el **rectángulo que encierra a Coahuila** (lon −103.967 a −99.85,
+lat 24.55 a 29.884; extremos de los 38 municipios, INEGI), sin recortar al contorno del estado. Por eso incluye
+celdas de **Nuevo León, Tamaulipas, Chihuahua, Durango, Zacatecas y Texas (EE. UU.)**: tienen datos completos y
+válidos, pero no son Coahuila. No hay columna que las marque; la app ubica la parcela por celda y no necesita
+distinguirlas. Las 5 regiones son **rectángulos aproximados** (no límites municipales); cada celda está en una
+sola región (la que contiene su centroide o, fuera de todas, la más cercana):
+
+| `zone_id` | `zone_name` | Celdas | Municipios de referencia |
+|---|---|---|---|
+| `coah-sureste` | Sureste | 621 | Saltillo, Arteaga, Ramos Arizpe, General Cepeda, Parras |
+| `coah-laguna` | La Laguna | 391 | Torreón, Matamoros, Francisco I. Madero, San Pedro, Viesca |
+| `coah-centro` | Centro-Desierto | 1,260 | Cuatro Ciénegas, San Buenaventura, Frontera, Monclova, Ocampo, Sierra Mojada |
+| `coah-carbonifera` | Carbonífera | 336 | Sabinas, Múzquiz, San Juan de Sabinas, Progreso |
+| `coah-norte` | Norte (Cinco Manantiales) | 384 | Piedras Negras, Allende, Nava, Morelos, Zaragoza, Acuña |
+
+Una celda de 9 km puede cruzar el límite entre regiones: `zone_id` es una etiqueta para agrupar, no un dato
+administrativo.
 
 ### 3.1 `v_cells`
 
@@ -153,7 +182,8 @@ máximos anuales `dry_spell_max_d` y `wind_max_ms`; `n_decades_complete` (0-36),
 celda; demanda de un cultivo ≈ Σ `et0_mm` × Kc). En 2016-2025, la suma de `et0_mm` por decena coincide con
 `v_cell_indicators.et0_mm`.
 Para un escenario "+2 °C" basta sumar a las columnas `*_adj_c` y volver a contar con los umbrales de §2.
-Tamaño: 12,784 filas por celda (~35 MB escaneados); consultar siempre por `cell_id`.
+Tamaño: 12,784 filas por celda (~15 MB escaneados por consulta de una celda; la vista completa tiene
+38,249,728 filas); consultar siempre por `cell_id`.
 
 ### 3.6b `v_cell_terrain` (una fila por celda)
 
@@ -196,15 +226,23 @@ Nota: `nasa_power.period` dice la ventana de indicadores (2016-2025); la serie d
 9. **Racha seca:** en `v_cell_indicators` cuenta desde el 1-ene-2016 (inicio de la ventana); la de la
    primera decena de 2016 puede quedar corta. Con `v_cell_daily` se puede calcular con la historia completa.
 10. Sin granizo ni calidad del agua: son preguntas al agricultor.
+11. **Celdas fuera de Coahuila:** el rectángulo incluye partes de estados vecinos y de Texas (§3). Sus datos son
+    válidos, pero la etiqueta `zone_id` (región de Coahuila) es solo la región más cercana.
+12. **Agua disponible muy baja en 32 celdas** (sobre todo Carbonífera, 15-30 cm): SoilGrids da capacidad de campo
+    casi igual al punto de marchitez y `awc_mm_per_m` queda < 30 mm/m. Es de la fuente; ver `data_quality.md` §8.
 
 ## 5. Qué cambia y qué rompe el contrato
 
 - **No rompe:** agregar columnas o vistas; publicar una versión nueva; que `sm_src` pase a `smap_l4` o
   que `ndvi_mean`, `bare_obs` y `bare_prob` traigan valores en el futuro (hoy no está previsto).
 - **Rompe (se avisa antes):** renombrar o quitar una columna o vista, cambiar una unidad o un tipo.
-- **Próximas publicaciones previstas:** cobertura de todo Coahuila (más celdas, mismo esquema). SMAP y NDVI quedan fuera del MVP.
+- **Próximas publicaciones previstas:** ninguna antes de la demo. SMAP y NDVI quedan fuera del MVP.
+- **Al cambiar de versión:** los datos de suelo de una celda pueden variar levemente entre versiones si cambia el
+  procesamiento (ver `data_quality.md` §8); los indicadores climáticos de `2026111501` y `2026111507` son idénticos
+  en las 136 celdas comunes. Las cachés deben llevar `data_version` en la clave.
 
 ## 6. Ejemplos
 
-Consultas listas en `athena/queries/`. Muestra real de dos celdas en `docs/data_sample/` (incluye `v_cell_terrain`;
+Consultas listas en `athena/queries/` (01-06 para la API; 10-14 son validaciones de DATA). Qué campo del front
+sale de qué vista y qué calcula BE: `docs/app_data_map.md`. Muestra real de dos celdas en `docs/data_sample/` (incluye `v_cell_terrain`;
 `v_cell_daily` solo 2025 para que pese poco).

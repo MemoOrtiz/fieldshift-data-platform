@@ -1,5 +1,8 @@
 # Umbrales = parámetros de diseño (no hechos científicos). Los revisa SCI.
-analysis_window: {start_year: 2016, end_year: 2025}   # ventana común a todas las fuentes
+# analysis_window: ventana de indicadores, climatología y años. Se queda en los últimos 10 años porque representa el
+#   clima reciente (decisión del 15-nov-2026; ya no depende de SMAP). Lo que pide historia larga (heladas P10/P90,
+#   periodos de retorno) usa v_cell_daily 1991-2025. Ampliarla es solo cambiar este valor y volver a correr gold.
+analysis_window: {start_year: 2016, end_year: 2025}
 raw_period: {start: "1991-01-01", end: "2025-12-31"}  # lo que se baja de POWER a raw
 frost_c: 0.0
 frost_hard_c: -2.0

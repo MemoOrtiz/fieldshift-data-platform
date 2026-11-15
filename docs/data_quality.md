@@ -1,23 +1,30 @@
 # Reporte de calidad de datos — Field Shift
 
-> Versión publicada: `data_version = 2026111501` (gold v1, 15-nov-2026). Cifras tomadas de Athena sobre las vistas `v_*`.
-> Consultas reproducibles: `athena/queries/12_validation_quality.sql`, `13_validation_gold_v1.sql`,
-> `10_validation_dry_years.sql`, `11_validation_frost_by_elevation.sql`. Las §2-§6 se calcularon sobre
-> `2026111500`; gold v1 deja los indicadores idénticos (§7), así que siguen vigentes.
+> Versión publicada: `data_version = 2026111507` (Coahuila completo, 15-nov-2026). Cifras tomadas de Athena sobre
+> las vistas `v_*`. Consultas reproducibles: `athena/queries/12_validation_quality.sql`,
+> `14_validation_coahuila.sql`, `13_validation_gold_v1.sql`, `10_validation_dry_years.sql`,
+> `11_validation_frost_by_elevation.sql`.
+> **Cómo leer este reporte:** §1 y §8 describen la versión vigente (2,992 celdas, 5 regiones). Las §2-§7 son la
+> validación histórica de las 136 celdas de las 4 zonas originales (`2026111500`/`2026111501`); siguen vigentes
+> para esas celdas porque sus indicadores no cambiaron (§8.1).
 
 ## 1. Resumen
 
 | Fuente | Estado | Cobertura | Observación principal |
 |---|---|---|---|
-| NASA POWER (clima diario) | En uso | 136 de 136 celdas, 1991-2025 en la serie diaria (indicadores 2016-2025), 0 días nulos | 12 cuadros de ~55 km para 136 celdas |
-| SoilGrids 2.0 (suelo) | En uso | 136 de 136 celdas, 3 profundidades, 0 nulos (incluye agua retenida `wv0033`/`wv1500`) | 6 celdas con menos del 80 % de píxeles válidos; agua retenida con incertidumbre alta |
-| Copernicus DEM GLO-90 (elevación y terreno) | En uso | 136 de 136 celdas, ~10,500 píxeles por celda | Fuente ESA, no NASA |
+| NASA POWER (clima diario) | En uso | 2,992 de 2,992 celdas, 1991-2025 en la serie diaria (indicadores 2016-2025), 0 días nulos | 84 cuadros de ~55 km; cada cuadro lo comparten de 8 a 49 celdas |
+| SoilGrids 2.0 (suelo) | En uso | 2,992 de 2,992 celdas, 3 profundidades, 0 nulos | 28 celdas con menos del 80 % de píxeles válidos; 32 celdas con agua disponible < 30 mm/m (§8.3) |
+| Copernicus DEM GLO-90 (elevación y terreno) | En uso | 2,992 de 2,992 celdas, 0 sin elevación | Fuente ESA, no NASA |
 | SMAP L4 (humedad) | No se integra en el MVP | — | AppEEARS no entregó datos; se usa humedad de modelo de POWER |
 | MODIS NDVI (vegetación) | No se integra en el MVP | — | AppEEARS no entregó datos; columnas de suelo descubierto vacías |
 
-Todas las vistas tienen clave única (0 duplicados) y los conteos esperados: `v_cells` 136, `v_cell_profile`
-4,896, `v_cell_indicators` 48,960, `v_cell_year` 1,360, `v_cell_soil` 408, `v_cell_daily` 1,738,624, `v_cell_terrain` 136, `v_sources` 5.
-Los jobs de Glue no publican si falla alguna validación (unicidad, rangos, rellenos, cobertura).
+Todas las vistas tienen clave única (0 duplicados) y los conteos esperados (celdas × filas por celda):
+`v_cells` 2,992, `v_cell_profile` 107,712, `v_cell_indicators` 1,077,120, `v_cell_year` 29,920,
+`v_cell_soil` 8,976, `v_cell_daily` 38,249,728 (2,992 × 12,784 días), `v_cell_terrain` 2,992, `v_sources` 5.
+Los jobs de Glue no escriben si falla alguna validación interna (unicidad, rangos, rellenos, cobertura).
+
+**Alcance:** rectángulo que encierra a Coahuila, con partes de Nuevo León, Tamaulipas, Chihuahua, Durango,
+Zacatecas y Texas (ver `data_contract.md` §3). Las regiones son rectángulos aproximados.
 
 ## 2. Clima (NASA POWER)
 
@@ -140,9 +147,75 @@ da un rango estrecho y no incluye estructura ni permeabilidad.
 factor de K se tomó de SWAT+ (ec. 4:1.1.5-9) y el paso a unidades SI con 0.1317 (Foster et al., 1981; **verificar**
 contra la fuente original).
 
-## 8. Pendientes de calidad
+## 8. Validación de Coahuila completo (15-nov-2026, `data_version = 2026111507`)
+
+Cambio: de 136 a 2,992 celdas, POWER guardado por cuadro (84) con ajuste por altura y ET0 en la vista
+`v_cell_daily`, suelo y terreno procesados en 30 bloques de 1°. Consultas: `athena/queries/14_validation_coahuila.sql`.
+
+### 8.1 Regresión y estructura
+
+| Prueba | Resultado |
+|---|---|
+| Indicadores de las 136 celdas antiguas vs `2026111501`, **todas** las columnas: `indicators_decade` (48,960 filas, 27 columnas), `climatology_decade` (4,896), `indicators_year` (1,360) | **0 diferencias** |
+| Terreno de las 136 celdas antiguas (136 filas, 14 columnas) | 0 diferencias |
+| Conteos = celdas × esperado y claves únicas en las 8 vistas | Pasa (0 duplicados) |
+| `v_cell_daily` de Derramadero (`E9_r0465_c0843`) y Arteaga (`E9_r0463_c0847`) vs versión anterior | Mismas 17 columnas en el mismo orden, 12,784 filas, valores idénticos (máx. diferencia `et0_mm` 4 × 10⁻¹⁵ mm) |
+| Σ `et0_mm` diaria por año vs `v_cell_year.et0_mm` (2016-2025, 2,992 celdas) | diferencia máx. 4 × 10⁻¹² mm |
+| Serie diaria | 1991-01-01 a 2025-12-31, 2,992 celdas, 0 nulos en temperatura, lluvia y `et0_mm`; 0 días con Tmax < Tmin |
+| Decenas incompletas / humedad nula en `v_cell_indicators` | 0 / 0 |
+| Bytes escaneados por consulta de una celda | máx. 37.5 MB (`v_cell_indicators`); `v_cell_daily` 15 MB (antes 57 MB); resto < 3 MB |
+
+### 8.2 Sentido físico por región
+
+| Región | Celdas | Cuadros POWER | Elevación mediana (rango) | Pendiente mediana | Heladas/año | Días > 35 °C/año | Lluvia anual | Decenas vulnerables (prom.) |
+|---|---|---|---|---|---|---|---|---|
+| Sureste | 621 | 25 | 1,582 m (296-2,740) | 11.6 % | 9.1 | 39.3 | 394 mm | 16.2 |
+| La Laguna | 391 | 15 | 1,353 m (852-2,121) | 7.1 % | 3.9 | 61.2 | 256 mm | 16.9 |
+| Centro-Desierto | 1,260 | 40 | 1,136 m (416-2,151) | 9.9 % | 12.4 | 72.8 | 309 mm | 19.3 |
+| Carbonífera | 336 | 12 | 369 m (154-1,508) | 2.0 % | 3.6 | 123.2 | 428 mm | 13.4 |
+| Norte | 384 | 15 | 357 m (179-697) | 2.3 % | 6.6 | 118.5 | 445 mm | 17.5 |
+
+(Heladas, calor y lluvia: promedios 2016-2025 con temperatura ajustada por altura. Un cuadro POWER puede tocar
+dos regiones, por eso la suma de cuadros es mayor que 84.)
+
+- El Sureste es el más alto, con más pendiente y menos calor; Carbonífera y Norte son bajos, calientes y los más
+  lluviosos; La Laguna es la más seca. Coincide con la geografía conocida del estado.
+- Las heladas crecen con la altura (correlación 0.52 entre elevación y heladas/año en las 2,992 celdas). El Centro
+  tiene más heladas que el Sureste pese a ser más bajo: desierto con mucha oscilación diaria; revisar con SCI.
+- ET0 anual media por celda: 1,232-1,864 mm.
+
+| Región | Tmin mín. | Tmax máx. | Lluvia máx. diaria | Viento máx. | pH | Arcilla | MO (est.) | Celdas con baja cobertura de suelo |
+|---|---|---|---|---|---|---|---|---|
+| Sureste | −10.5 °C | 46.2 °C | 217.8 mm | 18.6 m/s | 6.8-8.7 | 15-45 % | 0.8-12.8 % | 13 |
+| La Laguna | −10.4 °C | 42.6 °C | 92.4 mm | 19.5 m/s | 7.3-8.8 | 18-41 % | 0.8-6.3 % | 3 |
+| Centro-Desierto | −12.6 °C | 46.2 °C | 122.3 mm | 19.5 m/s | 7.0-8.7 | 13-47 % | 0.9-10.5 % | 1 |
+| Carbonífera | −9.9 °C | 47.4 °C | 136.2 mm | 17.2 m/s | 7.3-8.4 | 18-41 % | 1.1-7.8 % | 3 |
+| Norte | −12.7 °C | 47.3 °C | 106.0 mm | 18.5 m/s | 6.5-8.1 | 22-43 % | 1.3-12.6 % | 8 |
+
+(Temperaturas crudas de POWER, 1991-2025.) `awc_mm_per_m` 5.5-176.7 mm/m; `k_factor` 0.015-0.024.
+La lluvia diaria de 217.8 mm en el Sureste es el máximo de 35 años en la región; está dentro del rango de prueba
+(0-500 mm) y es plausible para un evento tropical, pero conviene confirmar la fecha con SCI.
+
+### 8.3 Hallazgos (para SCI)
+
+1. **El suelo de las 136 celdas antiguas cambió poco** respecto a `2026111501`, porque SoilGrids ahora se procesa
+   en bloques de 1° en lugar de recortes por zona: −0.26 % de píxeles; arcilla ±0.05 puntos y AWC ±0.5 mm/m en
+   promedio (máx. 0.5 puntos y 2.3 mm/m); pH máx. 0.04. Dos celdas cambian de clase textural por estar en el
+   límite entre clases: `E9_r0425_c0849` 15-30 cm (*clay loam* → *sandy clay loam*) y `E9_r0461_c0819` 15-30 cm
+   (*loam* → *clay loam*). Los indicadores climáticos no cambiaron.
+2. **32 celdas con `awc_mm_per_m` < 30 mm/m**, sobre todo en `coah-carbonifera` a 15-30 cm (mínimo 5.5 mm/m en
+   `E9_r0433_c0848`). SoilGrids da `wv0033` ≈ `wv1500` (por ejemplo 0.188 y 0.182 m³/m³) en suelos
+   franco-arcillosos, donde la tabla de textura esperaría ~150 mm/m. Es un artefacto de la fuente, no del pipeline.
+   SCI decide si el motor lo trata como dato poco confiable (por ejemplo, usar la profundidad 0-5 cm o un valor
+   por textura cuando AWC < 30).
+3. **En el historial de Glue, la corrida de `fieldshift-gold-build` del 15-nov aparece en `FAILED` a propósito**:
+   se corrió con un parámetro SSM de prueba para escribir tablas y vistas sin publicar hasta validar. El único error
+   fue `AccessDenied` al escribir ese parámetro; `/fieldshift/data_version` se publicó a mano tras la validación.
+
+## 9. Pendientes de calidad
 
 1. SMAP y NDVI no se integran en el MVP (decisión C1); retomarlos solo si se reabre AppEEARS.
+2. Decidir con SCI el tratamiento de las 32 celdas con AWC < 30 mm/m (§8.3) y revisar las heladas del Centro (§8.2).
 3. Validar días con helada contra datos diarios de estación (CLICOM/SMN); confirmar el sesgo cálido de Tmax en Saltillo.
 4. Confirmar con SCI los umbrales (viento 10 m/s, calor 35 °C para vulnerabilidad, piso de 0.2) y los de terreno
    (bajío: 15 m bajo la media de 1 km y pendiente < 3 %).
