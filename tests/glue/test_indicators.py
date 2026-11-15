@@ -145,3 +145,19 @@ def test_climatology_window_and_incomplete_decades():
     clim = ind.climatology(dec, THR, 2016, 2025).set_index("decade")
     assert clim.loc[1, "n_years"] == 9 and clim.loc[2, "n_years"] == 10
     assert ind.climatology(dec, THR, 2020, 2025)["n_years"].max() == 6
+
+
+def test_usle_k_williams_hand_computed():
+    # loam 40 % sand, 40 % silt, 20 % clay, 1 % organic carbon; terms computed by hand (SWAT+ eq. 4:1.1.6-9):
+    # f_csand 0.200644, f_cl-si 0.885413, f_orgc 0.920880, f_hisand 0.999888 -> 0.163584 US -> x0.1317
+    k = ind.usle_k_williams(40.0, 40.0, 20.0, 1.0)
+    assert float(k) == pytest.approx(0.163584 * 0.1317, rel=1e-4)
+
+
+def test_usle_k_williams_behaviour():
+    silty = ind.usle_k_williams(10.0, 70.0, 20.0, 1.0)
+    sandy = ind.usle_k_williams(90.0, 5.0, 5.0, 1.0)
+    clayey = ind.usle_k_williams(20.0, 20.0, 60.0, 1.0)
+    assert silty > clayey and silty > sandy                      # silt soils are the most erodible
+    assert ind.usle_k_williams(40, 40, 20, 3.0) < ind.usle_k_williams(40, 40, 20, 0.5)   # carbon protects
+    assert np.isnan(ind.usle_k_williams(np.nan, 40, 20, 1.0))

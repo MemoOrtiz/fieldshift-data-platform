@@ -11,7 +11,7 @@
   "license": "Licencia Copernicus DEM (uso libre con atribución)",
   "data_class": "observación",
   "status": "in_use",
-  "used_for": "elevación media por celda para corregir la temperatura por altura (estimación)"
+  "used_for": "elevación por celda para corregir la temperatura por altura; pendiente, orientación y bajíos fríos (estimaciones)"
  },
  {
   "source_id": "modis_ndvi",

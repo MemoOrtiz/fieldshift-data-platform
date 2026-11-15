@@ -13,3 +13,8 @@ lapse_rate_c_per_km: 6.5       # corrección de temperatura por altura (estimaci
 vulnerable: {percentile: 75, min_prob: 0.2}
 max_gap_interp_days: 2
 max_null_frac_decade: 0.30
+terrain:                       # terreno por celda desde Copernicus DEM GLO-90 (estimaciones)
+  aspect_min_slope_pct: 2      # orientación solo cuenta píxeles con pendiente > 2 %
+  pool_window_m: 1000          # ventana para la elevación media local (bajío frío)
+  pool_depth_m: 15             # bajío: más de 15 m bajo esa media...
+  pool_max_slope_pct: 3        # ...y casi plano (pendiente < 3 %)

@@ -1,21 +1,22 @@
 # Reporte de calidad de datos — Field Shift
 
-> Versión publicada: `data_version = 2026111500` (14-nov-2026). Cifras tomadas de Athena sobre las vistas `v_*`.
-> Consultas reproducibles: `athena/queries/12_validation_quality.sql`, `10_validation_dry_years.sql`,
-> `11_validation_frost_by_elevation.sql`.
+> Versión publicada: `data_version = 2026111501` (gold v1, 15-nov-2026). Cifras tomadas de Athena sobre las vistas `v_*`.
+> Consultas reproducibles: `athena/queries/12_validation_quality.sql`, `13_validation_gold_v1.sql`,
+> `10_validation_dry_years.sql`, `11_validation_frost_by_elevation.sql`. Las §2-§6 se calcularon sobre
+> `2026111500`; gold v1 deja los indicadores idénticos (§7), así que siguen vigentes.
 
 ## 1. Resumen
 
 | Fuente | Estado | Cobertura | Observación principal |
 |---|---|---|---|
-| NASA POWER (clima diario) | En uso | 136 de 136 celdas, 2016-2025, 0 días nulos | 12 cuadros de ~55 km para 136 celdas |
-| SoilGrids 2.0 (suelo) | En uso | 136 de 136 celdas, 3 profundidades, 0 nulos | 6 celdas con menos del 80 % de píxeles válidos |
-| Copernicus DEM GLO-90 (elevación) | En uso | 136 de 136 celdas | Fuente ESA, no NASA |
+| NASA POWER (clima diario) | En uso | 136 de 136 celdas, 1991-2025 en la serie diaria (indicadores 2016-2025), 0 días nulos | 12 cuadros de ~55 km para 136 celdas |
+| SoilGrids 2.0 (suelo) | En uso | 136 de 136 celdas, 3 profundidades, 0 nulos (incluye agua retenida `wv0033`/`wv1500`) | 6 celdas con menos del 80 % de píxeles válidos; agua retenida con incertidumbre alta |
+| Copernicus DEM GLO-90 (elevación y terreno) | En uso | 136 de 136 celdas, ~10,500 píxeles por celda | Fuente ESA, no NASA |
 | SMAP L4 (humedad) | Pendiente (AppEEARS en proceso) | — | Se usa humedad de modelo de POWER |
 | MODIS NDVI (vegetación) | Pendiente (AppEEARS en cola) | — | Columnas de suelo descubierto vacías |
 
 Todas las vistas tienen clave única (0 duplicados) y los conteos esperados: `v_cells` 136, `v_cell_profile`
-4,896, `v_cell_indicators` 48,960, `v_cell_year` 1,360, `v_cell_soil` 408, `v_cell_daily` 496,808, `v_sources` 5.
+4,896, `v_cell_indicators` 48,960, `v_cell_year` 1,360, `v_cell_soil` 408, `v_cell_daily` 1,738,624, `v_cell_terrain` 136, `v_sources` 5.
 Los jobs de Glue no publican si falla alguna validación (unicidad, rangos, rellenos, cobertura).
 
 ## 2. Clima (NASA POWER)
@@ -108,9 +109,43 @@ SMN no respondieron el 15-nov). Periodos distintos: normales 1991-2020 frente a 
 - Nota: la primera helada de otoño cae el mismo día en las 4 zonas (mediana día 342) porque las heladas
   llegan con frentes fríos que cubren toda la región (24-dic-2022 heló en las 136 celdas). No es un error.
 
-## 7. Pendientes de calidad
+## 7. Validación de gold v1 (15-nov-2026, `data_version = 2026111501`)
+
+Cambios: `v_cell_daily` 1991-2025 + `et0_mm` diaria; vista nueva `v_cell_terrain`; `v_cell_soil` suma
+`wv0033_m3m3`, `wv1500_m3m3`, `awc_mm_per_m` y `k_factor`. Consultas: `athena/queries/13_validation_gold_v1.sql`.
+
+| Prueba | Resultado |
+|---|---|
+| Regresión: `indicators_decade` nueva vs `2026111500` (48,960 filas; Tmax, lluvia, ET0, heladas, racha seca, estrés hídrico, calor 35, completitud) | **0 diferencias** |
+| `v_cell_daily`: fechas, filas, celdas, `et0_mm` nula | 1991-01-01 a 2025-12-31, 1,738,624 filas, 136 celdas, 0 nulos |
+| Σ `et0_mm` diaria por año vs `v_cell_year.et0_mm` (2016-2025) | diferencia máxima 3 × 10⁻¹² mm |
+| Claves únicas de las 8 vistas | 0 duplicados |
+| Elevación media del terreno vs `cell_elev_m` publicada | idéntica (mismos píxeles, 0.0 m) |
+| Una celda de `v_cell_daily` | ~17 MB escaneados (límite 1 GB) |
+
+**Terreno (sentido físico).** Pendiente media por zona (mediana): Laguna 0.5 %, Norte 1.1 %, Centro 8.6 %,
+Sureste 14.7 %; máximo 40 % (sierras de Centro). Derramadero (`E9_r0465_c0843`) 2.8 % y Arteaga
+(`E9_r0463_c0847`) 20.6 % (P90 54 %), como se espera de valle contra sierra. Bajío frío: la fracción por celda es
+pequeña (máximo 6.8 % en La Laguna, 0.3 % en el Norte); es un indicador relativo, no una medición.
+
+**Agua disponible y factor K.** `awc_mm_per_m` entre 46 y 173 mm/m (media por zona 98-134), dentro del rango
+típico de suelos minerales. El punto de marchitez sigue a la arcilla (correlación 0.9 en Sureste y Centro), pero
+la capacidad de campo de SoilGrids casi no lo hace (correlación −0.24 a 0.28), así que el AWC **no** ordena las
+texturas como el libro (franco-arenoso 139 mm/m > franco 110). La incertidumbre del modelo es grande (capacidad
+de campo P05-P95 ≈ 0.09-0.43 m³/m³): usar el AWC como orden de magnitud zonal, no para ordenar celdas vecinas.
+`k_factor` entre 0.016 y 0.023 t·ha·h/(ha·MJ·mm) (erosionabilidad baja a moderada); la fórmula EPIC de Williams
+da un rango estrecho y no incluye estructura ni permeabilidad.
+
+**Unidades verificadas:** `wv0033`/`wv1500` de SoilGrids vienen en 10⁻³ cm³/cm³ (FAQ de ISRIC) → ÷1000. El
+factor de K se tomó de SWAT+ (ec. 4:1.1.5-9) y el paso a unidades SI con 0.1317 (Foster et al., 1981; **verificar**
+contra la fuente original).
+
+## 8. Pendientes de calidad
 
 1. Integrar SMAP y comparar el percentil propio con `sm_rootzone_pctl` (alerta si la correlación es < 0.8).
 2. Integrar NDVI y revisar cobertura de píxeles válidos por celda.
 3. Validar días con helada contra datos diarios de estación (CLICOM/SMN); confirmar el sesgo cálido de Tmax en Saltillo.
-4. Confirmar con SCI los umbrales (viento 10 m/s, calor 35 °C para vulnerabilidad, piso de 0.2).
+4. Confirmar con SCI los umbrales (viento 10 m/s, calor 35 °C para vulnerabilidad, piso de 0.2) y los de terreno
+   (bajío: 15 m bajo la media de 1 km y pendiente < 3 %).
+5. Confirmar el factor 0.1317 de K con la fuente original y, si hay tiempo, contrastar el AWC con una tabla de
+   retención por textura (por ejemplo Saxton y Rawls, 2006).

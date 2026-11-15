@@ -71,7 +71,7 @@ def test_usda_texture_class(sand, clay, silt, expected):
 
 def soil_zonal(n_valid=1000):
     native = {"clay": 250, "sand": 400, "silt": 350, "soc": 150, "nitrogen": 120, "cec": 180,
-              "phh2o": 79, "bdod": 140}
+              "phh2o": 79, "bdod": 140, "wv0033": 280, "wv1500": 150}
     rows = []
     for var, value in native.items():
         for depth in silver.SOIL_DEPTHS:
@@ -91,7 +91,13 @@ def test_build_soil_units_and_derived():
     assert r.om_pct_est == pytest.approx(15.0 * 1.724 / 10) and r.texture_class == "loam"
     assert r.clay_pct_p05 == pytest.approx(22.5) and r.clay_pct_p95 == pytest.approx(27.5)
     assert r.valid_pixel_pct == pytest.approx(78.125) and bool(r.low_coverage)
+    assert r.wv0033_m3m3 == pytest.approx(0.28) and r.wv1500_m3m3 == pytest.approx(0.15)
+    assert r.awc_mm_per_m == pytest.approx(130.0) and r.wv0033_m3m3_p95 == pytest.approx(0.308)
+    assert 0.01 < r.k_factor < 0.07
     assert not silver.validate_soil(soil, 1)
+    dry = soil.copy()
+    dry.loc[0, "awc_mm_per_m"] = -5.0
+    assert any("awc_mm_per_m" in e for e in silver.validate_soil(dry, 1))
 
 
 def test_validations_catch_problems():
@@ -112,3 +118,21 @@ def test_validations_catch_problems():
     errors = silver.validate_power_daily(bad.iloc[:-40], 2, 2016, 2016)
     assert any("tmax < tmin" in e for e in errors) and any("fill values" in e for e in errors)
     assert any("coverage" in e for e in errors) and any("precip_mm" in e for e in errors)
+
+
+def test_build_and_validate_terrain():
+    cells = pd.DataFrame({"zone_id": ["z", "z"], "cell_id": ["c1", "c2"]})
+    raw = pd.DataFrame({
+        "cell_id": ["c2", "c1"], "elev_mean_m": [100.0, 1800.0], "elev_min_m": [90.0, 1700.0],
+        "elev_max_m": [110.0, 2100.0], "elev_std_m": [5.0, 60.0], "slope_mean_pct": [0.5, 12.0],
+        "slope_p90_pct": [1.0, 30.0], "aspect_dominant": [None, "N"], "aspect_dominant_share": [np.nan, 0.4],
+        "cold_air_pooling_share": [0.0, 0.02], "n_pixels": [10500, 10480], "source_id": "copernicus_dem_glo90",
+    })
+    out = silver.build_terrain(raw, cells)
+    assert list(out["cell_id"]) == ["c1", "c2"] and out.loc[0, "zone_id"] == "z"
+    assert not silver.validate_terrain(out, 2)
+    bad = out.copy()
+    bad.loc[0, "aspect_dominant"] = "W"
+    bad.loc[1, "cold_air_pooling_share"] = 1.5
+    errors = silver.validate_terrain(bad, 3)
+    assert len(errors) == 3

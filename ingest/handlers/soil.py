@@ -25,7 +25,7 @@ from ingest.common.cells import CELLS_CSV, load_cells
 WCS = "https://maps.isric.org/mapserv"
 CRS_URI = "http://www.opengis.net/def/crs/EPSG/0/152160"
 IGH = "+proj=igh +lon_0=0 +datum=WGS84 +units=m +no_defs"
-VARIABLES = ["clay", "sand", "silt", "soc", "nitrogen", "cec", "phh2o", "bdod"]
+VARIABLES = ["clay", "sand", "silt", "soc", "nitrogen", "cec", "phh2o", "bdod", "wv0033", "wv1500"]
 DEPTHS = ["0-5cm", "5-15cm", "15-30cm"]
 STATS = ["mean", "Q0.05", "Q0.95"]
 PAD_DEG = 0.1

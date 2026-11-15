@@ -19,9 +19,22 @@ def hot_cols(thresholds: dict) -> list:
     return [f"hot_days_{int(h)}" for h in thresholds["hot_c"]]
 
 
+def in_window(power_daily: pd.DataFrame, thresholds: dict) -> pd.DataFrame:
+    """Rows of power_daily inside analysis_window."""
+    w = thresholds["analysis_window"]
+    year = pd.to_datetime(power_daily["date"]).dt.year
+    return power_daily[(year >= int(w["start_year"])) & (year <= int(w["end_year"]))]
+
+
 def build_indicators_decade(power_daily: pd.DataFrame, cells: pd.DataFrame, thresholds: dict) -> pd.DataFrame:
-    """indicators_decade: one row per (cell, year, decade). Soil moisture = POWER GWETROOT percentile."""
+    """indicators_decade: one row per (cell, year, decade). Soil moisture = POWER GWETROOT percentile.
+
+    silver power_daily covers raw_period (1991-2025); the indicators use only analysis_window (2016-2025),
+    so the moisture percentiles keep the 10-year reference and dry spells start counting on Jan 1 of the
+    first window year (decision D-2026-11-15).
+    """
     lat = dict(zip(cells["cell_id"], cells["lat"]))
+    power_daily = in_window(power_daily, thresholds)
     frames = []
     for (zone_id, cell_id), g in power_daily.groupby(["zone_id", "cell_id"], sort=True):
         daily = pd.DataFrame({
@@ -110,19 +123,43 @@ def build_indicators_year(decades: pd.DataFrame, thresholds: dict) -> pd.DataFra
 
 DAILY_COLS = ["zone_id", "cell_id", "date", "tmax_c", "tmin_c", "tmean_c", "tmax_adj_c", "tmin_adj_c",
               "tmean_adj_c", "temp_adj_applied", "precip_mm", "rad_mj_m2", "rh_pct", "wind_ms", "wind_max_ms",
-              "gwetroot_frac"]
+              "gwetroot_frac", "et0_mm"]
 
 
-def build_daily(power_daily: pd.DataFrame) -> pd.DataFrame:
-    """daily: the daily weather series per cell inside the analysis window (for scenarios in the API).
+def build_daily(power_daily: pd.DataFrame, cells: pd.DataFrame) -> pd.DataFrame:
+    """daily: the full daily weather series per cell (raw_period, 1991-2025) for scenarios in the API.
 
     `*_adj_c` are the elevation-adjusted temperatures used by the indicators; the raw POWER values stay
     next to them. Rain, wind, radiation and humidity are the values of the shared ~55 km POWER cell.
+    `et0_mm` = Hargreaves-Samani (FAO-56) of the adjusted temperatures at the cell latitude; inside the
+    analysis window its sum per decade equals indicators_decade.et0_mm (except days filled by interpolation).
     """
-    out = power_daily[DAILY_COLS].sort_values(["cell_id", "date"]).reset_index(drop=True)
+    out = power_daily[[c for c in DAILY_COLS if c != "et0_mm"]].copy()
+    lat = out["cell_id"].map(dict(zip(cells["cell_id"], cells["lat"]))).astype("float64")
+    if lat.isna().any():
+        raise ValueError("daily: cells without latitude")
+    doy = pd.to_datetime(out["date"]).dt.day_of_year.to_numpy()
+    ra = ind.extraterrestrial_radiation(lat.to_numpy(), doy)
+    out["et0_mm"] = ind.et0_hargreaves(out["tmax_adj_c"], out["tmin_adj_c"], out["tmean_adj_c"], ra)
+    out = out.sort_values(["cell_id", "date"]).reset_index(drop=True)
     if out.duplicated(["cell_id", "date"]).any():
         raise ValueError("daily: duplicated (cell_id, date)")
     return out
+
+
+def validate_daily(daily: pd.DataFrame, n_cells: int, thresholds: dict) -> list:
+    """daily covers raw_period completely for every cell; ET0 is never negative."""
+    period = thresholds["raw_period"]
+    dates = pd.to_datetime(daily["date"])
+    n_days = len(pd.date_range(period["start"], period["end"], freq="D"))
+    errors = []
+    if len(daily) != n_cells * n_days:
+        errors.append(f"daily: {len(daily)} rows, expected {n_cells * n_days}")
+    if dates.min() != pd.Timestamp(period["start"]) or dates.max() != pd.Timestamp(period["end"]):
+        errors.append(f"daily: dates {dates.min().date()}..{dates.max().date()}, expected raw_period")
+    if (daily["et0_mm"] < 0).any():
+        errors.append("daily: negative et0_mm")
+    return errors
 
 
 def build_sources(access_date: str, thresholds: dict, has_elevation: bool) -> pd.DataFrame:
@@ -147,7 +184,8 @@ def build_sources(access_date: str, thresholds: dict, has_elevation: bool) -> pd
          "url": "https://registry.opendata.aws/copernicus-dem/", "resolution": "~90 m, estático",
          "period": "estático", "license": "Licencia Copernicus DEM (uso libre con atribución)",
          "data_class": "observación", "status": "in_use" if has_elevation else "pending",
-         "used_for": "elevación media por celda para corregir la temperatura por altura (estimación)"},
+         "used_for": ("elevación por celda para corregir la temperatura por altura; pendiente, orientación y "
+                      "bajíos fríos (estimaciones)")},
         {"source_id": "smap_l4", "name": "SMAP L4 Global Surface and Root Zone Soil Moisture",
          "organization": "NASA JPL / GSFC, NSIDC DAAC", "product_version": "SPL4SMGP.008 (vía AppEEARS)",
          "url": "https://nsidc.org/data/spl4smgp", "resolution": "9 km, cada 3 h", "period": period,

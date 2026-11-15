@@ -8,6 +8,8 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from glue.lib.indicators import usle_k_williams
+
 LEVEL = "cell_9km"
 RESOLUTION_M = 9008
 
@@ -23,6 +25,8 @@ SOIL_VARS = {
     "clay": ("clay_pct", 10.0), "sand": ("sand_pct", 10.0), "silt": ("silt_pct", 10.0),
     "soc": ("soc_g_kg", 10.0), "nitrogen": ("nitrogen_g_kg", 100.0), "cec": ("cec_cmol_kg", 10.0),
     "phh2o": ("ph", 10.0), "bdod": ("bdod_kg_dm3", 100.0),
+    # water content at -33 / -1500 kPa: 10^-3 cm3/cm3 (= 1 mm/m) -> m3/m3 (ISRIC FAQ, checked 15-nov-2026)
+    "wv0033": ("wv0033_m3m3", 1000.0), "wv1500": ("wv1500_m3m3", 1000.0),
 }
 SOIL_STATS = {"mean": "", "Q0.05": "_p05", "Q0.95": "_p95"}
 SOIL_DEPTHS = {"0-5cm": (0, 5), "5-15cm": (5, 15), "15-30cm": (15, 30)}
@@ -34,6 +38,8 @@ RANGES = {  # data quality ranges (+ generous physical bounds for the rest)
     "gwetroot_frac": (0.0, 1.0), "wind_max_ms": (0.0, 60.0), "rad_mj_m2": (0.0, 45.0),
     "ph": (3.0, 10.0), "clay_pct": (0.0, 100.0), "sand_pct": (0.0, 100.0), "silt_pct": (0.0, 100.0),
     "soc_g_kg": (0.0, 600.0), "bdod_kg_dm3": (0.2, 2.2),
+    "wv0033_m3m3": (0.0, 0.7), "wv1500_m3m3": (0.0, 0.7), "awc_mm_per_m": (0.0, 400.0),
+    "k_factor": (0.0, 0.1),
 }
 
 
@@ -169,6 +175,10 @@ def build_soil(zonal: pd.DataFrame) -> pd.DataFrame:
     wide["depth_top_cm"] = wide["depth"].map(lambda d: SOIL_DEPTHS[d][0]).astype("int64")
     wide["depth_bottom_cm"] = wide["depth"].map(lambda d: SOIL_DEPTHS[d][1]).astype("int64")
     wide["om_pct_est"] = wide["soc_g_kg"] * OM_FACTOR / 10.0
+    # plant-available water: field capacity (-33 kPa) minus wilting point (-1500 kPa), mm per m of soil
+    wide["awc_mm_per_m"] = (wide["wv0033_m3m3"] - wide["wv1500_m3m3"]) * 1000.0
+    wide["k_factor"] = usle_k_williams(wide["sand_pct"], wide["silt_pct"], wide["clay_pct"],
+                                       wide["soc_g_kg"] / 10.0)
     wide["texture_class"] = [usda_texture_class(s, c, si) for s, c, si in
                              zip(wide["sand_pct"], wide["clay_pct"], wide["silt_pct"])]
     wide["low_coverage"] = wide["valid_pixel_pct"] < LOW_COVERAGE_PCT
@@ -177,9 +187,41 @@ def build_soil(zonal: pd.DataFrame) -> pd.DataFrame:
 
     value_cols = [name + suffix for name, _ in SOIL_VARS.values() for suffix in SOIL_STATS.values()]
     cols = (["zone_id", "cell_id", "depth_cm", "depth_top_cm", "depth_bottom_cm"] + value_cols
-            + ["om_pct_est", "texture_class", "valid_pixel_pct", "n_pixels", "low_coverage",
-               "level", "resolution_m"])
+            + ["om_pct_est", "awc_mm_per_m", "k_factor", "texture_class", "valid_pixel_pct", "n_pixels",
+               "low_coverage", "level", "resolution_m"])
     return wide[cols].sort_values(["cell_id", "depth_top_cm"]).reset_index(drop=True)
+
+
+# ---------- terrain (Copernicus DEM GLO-90, computed in ingest_elevation terrain mode) ----------
+TERRAIN_COLS = ["elev_mean_m", "elev_min_m", "elev_max_m", "elev_std_m", "slope_mean_pct", "slope_p90_pct",
+                "aspect_dominant", "aspect_dominant_share", "cold_air_pooling_share", "n_pixels"]
+
+
+def build_terrain(raw: pd.DataFrame, cells: pd.DataFrame) -> pd.DataFrame:
+    """Silver terrain: one row per cell. aspect_dominant NULL = flat cell (no pixel above the slope limit)."""
+    out = cells[["zone_id", "cell_id"]].merge(raw[["cell_id"] + TERRAIN_COLS + ["source_id"]],
+                                              on="cell_id", how="left", validate="one_to_one")
+    out["n_pixels"] = out["n_pixels"].astype("Int64")
+    out["level"] = LEVEL
+    out["resolution_m"] = RESOLUTION_M
+    return out.sort_values("cell_id").reset_index(drop=True)
+
+
+def validate_terrain(df: pd.DataFrame, n_cells: int) -> list:
+    errors = check_unique(df, ["cell_id"], "terrain")
+    if len(df) != n_cells or df["elev_mean_m"].isna().any():
+        errors.append(f"terrain: {len(df)} rows / {int(df['elev_mean_m'].isna().sum())} without DEM, "
+                      f"expected {n_cells} complete")
+    if not (df["elev_min_m"] <= df["elev_mean_m"]).all() or not (df["elev_mean_m"] <= df["elev_max_m"]).all():
+        errors.append("terrain: elev_mean_m outside [elev_min_m, elev_max_m]")
+    if (df["slope_mean_pct"] < 0).any() or (df["slope_p90_pct"] < 0).any():
+        errors.append("terrain: negative slope")
+    if not df["cold_air_pooling_share"].between(0, 1).all():
+        errors.append("terrain: cold_air_pooling_share outside [0, 1]")
+    bad = set(df["aspect_dominant"].dropna()) - {"N", "NE", "E", "SE", "S", "SO", "O", "NO"}
+    if bad:
+        errors.append(f"terrain: unknown aspect labels {sorted(bad)}")
+    return errors
 
 
 # ---------- data quality (the job does not publish if any check fails) ----------
@@ -234,4 +276,8 @@ def validate_soil(df: pd.DataFrame, n_cells: int) -> list:
         errors.append(f"soil: {bad} rows where sand+silt+clay is outside 95-105 %")
     if df["ph"].isna().any() or df["texture_class"].isna().any():
         errors.append("soil: cells without pH or texture")
+    if df["awc_mm_per_m"].isna().any() or (df["awc_mm_per_m"] <= 0).any():
+        errors.append("soil: awc_mm_per_m missing or not positive (wv0033 must exceed wv1500)")
+    if df["k_factor"].isna().any():
+        errors.append("soil: cells without k_factor")
     return errors

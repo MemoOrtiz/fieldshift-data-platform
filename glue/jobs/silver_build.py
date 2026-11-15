@@ -1,6 +1,6 @@
-"""Glue Python shell job (3.9): raw -> silver. Tables: zones, cells, power_daily, soil.
+"""Glue Python shell job (3.9): raw -> silver. Tables: zones, cells, power_daily, soil, terrain.
 
-Arguments: --LAKE_BUCKET  --CODE_ZIP (key of the code bundle)  --SOURCE all|cells|power|soil
+Arguments: --LAKE_BUCKET  --CODE_ZIP (key of the code bundle)  --SOURCE all|cells|power|soil|terrain
            --DATA_VERSION auto|YYYYMMDDHH
 The pure logic lives in glue/lib/silver.py (shipped in the code bundle with config/*.json).
 Nothing is written unless every data-quality check passes.
@@ -77,8 +77,10 @@ def main():
     version = ARGS["DATA_VERSION"]
     if version == "auto":
         version = datetime.now(timezone.utc).strftime("%Y%m%d%H")
-    window = THRESHOLDS["analysis_window"]
-    y0, y1 = int(window["start_year"]), int(window["end_year"])
+    # silver power_daily keeps the whole raw_period (1991-2025); gold restricts the indicators to
+    # analysis_window and publishes the full daily series (D-2026-11-15).
+    period = THRESHOLDS["raw_period"]
+    y0, y1 = int(period["start"][:4]), int(period["end"][:4])
 
     cells_csv = pd.read_csv(io.BytesIO(get("raw/cells/cells.csv")))
     cell_map = pd.read_csv(io.BytesIO(get("raw/power/cell_map.csv")))
@@ -120,6 +122,14 @@ def main():
         soil = silver.build_soil(zonal)
         errors += silver.validate_soil(soil, n_cells)
         outputs["soil"] = (soil, None)
+
+    if source in ("all", "terrain"):
+        terrain_keys = [k for k in keys("raw/elevation/ingest_date=") if k.endswith("/cell_terrain.parquet")]
+        if not terrain_keys:
+            raise RuntimeError("raw terrain missing: invoke ingest_elevation with {\"terrain\": true}")
+        terrain = silver.build_terrain(read_parquet_plain(terrain_keys[-1]), cells)
+        errors += silver.validate_terrain(terrain, n_cells)
+        outputs["terrain"] = (terrain, {"aspect_dominant": "string"})
 
     if errors:
         raise RuntimeError("data quality failed, nothing written:\n" + "\n".join(errors))

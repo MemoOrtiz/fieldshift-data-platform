@@ -1,4 +1,4 @@
-# Jobs de Glue Python shell (3.9, 0.0625 DPU). El código sale del repo:
+# Jobs de Glue Python shell (3.9, 1 DPU = 16 GB: power_daily 1991-2025 son 1.74 M filas). El código sale del repo:
 #   scripts/package_glue.py -> build/fieldshift_glue.zip (glue/lib + config en JSON)
 locals {
   repo_root     = "${path.module}/../.."
@@ -35,7 +35,7 @@ resource "aws_glue_job" "this" {
 
   name         = "${var.project}-${replace(each.key, "_", "-")}"
   role_arn     = aws_iam_role.glue.arn
-  max_capacity = 0.0625
+  max_capacity = 1
   max_retries  = 0
   timeout      = 30
 

@@ -69,6 +69,7 @@ def main() -> None:
         "v_cell_year": f"SELECT * FROM v_cell_year WHERE cell_id IN ({ids}) ORDER BY cell_id, year",
         "v_cell_soil": f"SELECT * FROM v_cell_soil WHERE cell_id IN ({ids}) ORDER BY cell_id, depth_top_cm",
         "v_cell_daily": f"SELECT * FROM v_cell_daily WHERE cell_id IN ({ids}) AND year(date) = 2025 ORDER BY cell_id, date",
+        "v_cell_terrain": f"SELECT * FROM v_cell_terrain WHERE cell_id IN ({ids}) ORDER BY cell_id",
         "v_sources": "SELECT * FROM v_sources ORDER BY source_id",
     }
     version = ssm.get_parameter(Name="/fieldshift/data_version")["Parameter"]["Value"]
@@ -77,7 +78,7 @@ def main() -> None:
         rows = query(sql)
         (OUT / f"{name}.json").write_text(json.dumps(rows, ensure_ascii=False, indent=1) + "\n")
         counts[name] = len(rows)
-    note = "Muestra real de fieldshift_gold. v_cell_daily solo trae 2025; el resto, completo para estas celdas."
+    note = "Muestra real de fieldshift_gold. v_cell_daily solo trae 2025 (la vista cubre 1991-2025); el resto, completo para estas celdas."
     meta = {"data_version": version, "cells": chosen, "rows": counts, "note": note}
     (OUT / "README.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1) + "\n")
     print(meta)

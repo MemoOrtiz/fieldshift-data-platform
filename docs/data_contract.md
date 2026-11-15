@@ -1,7 +1,9 @@
 # Contrato de datos — Field Shift (gold en Athena)
 
 > **De:** ingeniería de datos (DATA). **Para:** backend (BE) y quien consuma los datos.
-> **Versión del contrato:** v1 (14-nov-2026). **Datos publicados:** `data_version = 2026111500`.
+> **Versión del contrato:** v1.1 (15-nov-2026, gold v1). **Datos publicados:** `data_version = 2026111501`.
+> Cambios desde v1 (no rompen nada): `v_cell_daily` 1991-2025 + `et0_mm`; vista nueva `v_cell_terrain`;
+> `v_cell_soil` + `wv0033_m3m3`, `wv1500_m3m3` (con `_p05`/`_p95`), `awc_mm_per_m`, `k_factor`.
 > Si algo aquí no coincide con lo que devuelve Athena, manda Athena y avísanos.
 
 ## 1. Cómo conectarse
@@ -28,7 +30,9 @@
   Los datos son **zonales, no de parcela**: decir "en tu zona (celda de 9 km)", nunca "tu parcela tiene".
 - **Decena:** periodo de 10 días, 36 por año. Decena 1 = 1-10 de enero, 2 = 11-20, 3 = 21-31, etc.
   `month = (decade - 1) / 3 + 1`. La tercera decena de cada mes tiene de 8 a 11 días (`n_days`).
-- **Ventana de análisis:** 2016-2025 (10 años completos). Las probabilidades van en pasos de 0.1.
+- **Ventana de análisis:** 2016-2025 (10 años completos) para `v_cell_profile`, `v_cell_indicators` y
+  `v_cell_year`; las probabilidades van en pasos de 0.1. `v_cell_daily` trae la serie completa **1991-2025**
+  (35 años) para que BE calcule percentiles largos (fechas de helada P10/P90, viento de 50 años).
 - **Unidad en el nombre de la columna:** `_c` °C, `_mm` milímetros, `_pct` %, `_ms` m/s, `_m` metros,
   `_g_kg`, `_cmol_kg`, `_kg_dm3`, `_frac` fracción 0-1, `_prob` probabilidad 0-1.
 - **NULL = sin dato.** Nunca hay `-999` ni `-9999`. Athena puede devolver `NaN` en columnas `double`
@@ -50,7 +54,8 @@
 | `v_cell_indicators` | `cell_id, year, decade` | 48,960 | Puntaje por año histórico |
 | `v_cell_year` | `cell_id, year` | 1,360 | Series anuales |
 | `v_cell_soil` | `cell_id, depth_cm` | 408 | Reglas de pH y textura, salud del suelo |
-| `v_cell_daily` | `cell_id, date` | 496,808 | Serie diaria para escenarios y viento |
+| `v_cell_daily` | `cell_id, date` | 1,738,624 | Serie diaria 1991-2025 para escenarios, heladas, viento y demanda de agua |
+| `v_cell_terrain` | `cell_id` | 136 | Elevación, pendiente, orientación y bajíos fríos |
 | `v_sources` | `source_id` | 5 | Atribuciones (`GET /sources`) |
 
 Todas (menos `v_sources`) traen `zone_id`: `coah-sureste`, `coah-laguna`, `coah-norte`, `coah-centro`.
@@ -130,24 +135,46 @@ máximos anuales `dry_spell_max_d` y `wind_max_ms`; `n_decades_complete` (0-36),
 | `nitrogen_g_kg` | g/kg | Nitrógeno total |
 | `cec_cmol_kg` | cmol(c)/kg | Capacidad de intercambio catiónico |
 | `bdod_kg_dm3` | kg/dm³ | Densidad aparente |
+| `wv0033_m3m3` | m³/m³ | Agua retenida a −33 kPa (capacidad de campo) |
+| `wv1500_m3m3` | m³/m³ | Agua retenida a −1500 kPa (punto de marchitez permanente) |
+| `awc_mm_per_m` | mm/m | Agua disponible para la planta = (`wv0033` − `wv1500`) × 1000. Para mm en 0-30 cm: Σ `awc_mm_per_m` × espesor (m). Incertidumbre alta: orden de magnitud zonal (ver `data_quality.md` §7) |
+| `k_factor` | t·ha·h/(ha·MJ·mm) | Erosionabilidad USLE **estimada** (EPIC, Williams 1995) con arena, limo, arcilla y carbono. Para erosión usar la capa `0-5`. Típico 0.01-0.07 |
 | `<variable>_p05`, `<variable>_p95` | igual | Media en la celda de las capas Q0.05 y Q0.95 de SoilGrids: **incertidumbre del modelo**, no variación dentro de la celda |
 | `texture_class` | texto | Clase textural USDA en inglés (`loam`, `clay loam`, `sandy clay loam`, `sandy loam`, `clay`, …) |
 | `valid_pixel_pct` | % | Píxeles de 250 m con dato dentro de la celda |
 | `low_coverage` | boolean | `true` si `valid_pixel_pct` < 80 (zonas urbanas o agua enmascaradas) |
 
-### 3.6 `v_cell_daily` (celda × día, 2016-2025)
+### 3.6 `v_cell_daily` (celda × día, 1991-2025)
 
 `date` (date, UTC); `tmax_c`, `tmin_c`, `tmean_c` (POWER crudo); `tmax_adj_c`, `tmin_adj_c`, `tmean_adj_c`
 (ajustadas por altura; son las que usan los indicadores); `temp_adj_applied`; `precip_mm`; `rad_mj_m2`
-(MJ/m²/día); `rh_pct`; `wind_ms` (2 m); `wind_max_ms` (10 m); `gwetroot_frac` (humedad de raíz de modelo, 0-1).
+(MJ/m²/día); `rh_pct`; `wind_ms` (2 m); `wind_max_ms` (10 m); `gwetroot_frac` (humedad de raíz de modelo, 0-1);
+`et0_mm` (ET de referencia diaria, Hargreaves-Samani FAO-56 con las temperaturas ajustadas y la latitud de la
+celda; demanda de un cultivo ≈ Σ `et0_mm` × Kc). En 2016-2025, la suma de `et0_mm` por decena coincide con
+`v_cell_indicators.et0_mm`.
 Para un escenario "+2 °C" basta sumar a las columnas `*_adj_c` y volver a contar con los umbrales de §2.
-Tamaño: ~3,650 filas por celda; consultar por `cell_id`.
+Tamaño: 12,784 filas por celda (~35 MB escaneados); consultar siempre por `cell_id`.
+
+### 3.6b `v_cell_terrain` (una fila por celda)
+
+Copernicus DEM GLO-90 (~90 m, ~10,500 píxeles por celda). Datos de terreno = *observación*; pendiente,
+orientación y bajío frío = *derivado/estimación* con parámetros de diseño (`config/thresholds.yaml`, bloque `terrain`).
+
+| Columna | Unidad | Significado |
+|---|---|---|
+| `elev_mean_m`, `elev_min_m`, `elev_max_m`, `elev_std_m` | m | Elevación media, mínima, máxima y desviación dentro de la celda (`elev_mean_m` = `v_cells.cell_elev_m`) |
+| `slope_mean_pct`, `slope_p90_pct` | % | Pendiente media y percentil 90 (100 % = 45°) |
+| `aspect_dominant` | texto | Orientación más frecuente hacia donde mira la ladera: `N`, `NE`, `E`, `SE`, `S`, `SO`, `O`, `NO`, entre píxeles con pendiente > 2 %. NULL = celda plana |
+| `aspect_dominant_share` | 0-1 | Fracción de esos píxeles con la orientación dominante (bajo = orientaciones mezcladas) |
+| `cold_air_pooling_share` | 0-1 | **Estimación** de la fracción de la celda en hondonada donde se acumula aire frío: píxeles > 15 m por debajo de la media de ~1 km y con pendiente < 3 %. Indica dónde la helada puede ser más fuerte que la de la celda |
+| `n_pixels` | | Píxeles del DEM en la celda |
 
 ### 3.7 `v_sources`
 
 `source_id`, `name`, `organization`, `product_version`, `url`, `resolution`, `period`, `access_date`,
 `license`, `data_class`, `status` (`in_use` | `pending`), `used_for`.
 Hoy: `nasa_power`, `soilgrids`, `copernicus_dem_glo90` en uso; `smap_l4` y `modis_ndvi` pendientes.
+Nota: `nasa_power.period` dice la ventana de indicadores (2016-2025); la serie diaria cubre 1991-2025.
 
 ## 4. Limitaciones que la interfaz debe declarar
 
@@ -161,8 +188,13 @@ Hoy: `nasa_power`, `soilgrids`, `copernicus_dem_glo90` en uso; `smap_l4` y `modi
 5. **Ventana de 10 años:** una probabilidad de 0.1 significa "ocurrió 1 de 10 años".
 6. **Suelo:** SoilGrids es una estimación global a 250 m; sin fósforo, potasio ni micronutrientes.
    Recomendar análisis de laboratorio.
-7. **Elevación:** Copernicus DEM GLO-90 (ESA), no NASA.
-8. Sin granizo ni calidad del agua: son preguntas al agricultor.
+7. **Elevación y terreno:** Copernicus DEM GLO-90 (ESA), no NASA. Es un modelo de superficie (incluye
+   edificios y árboles). Bajío frío y orientación son estimaciones topográficas, no mediciones de temperatura.
+8. **Agua disponible y factor K:** derivados de SoilGrids (estimación global a 250 m) con una fórmula empírica;
+   sirven para comparar zonas, no sustituyen una curva de retención ni una medición de erosión.
+9. **Racha seca:** en `v_cell_indicators` cuenta desde el 1-ene-2016 (inicio de la ventana); la de la
+   primera decena de 2016 puede quedar corta. Con `v_cell_daily` se puede calcular con la historia completa.
+10. Sin granizo ni calidad del agua: son preguntas al agricultor.
 
 ## 5. Qué cambia y qué rompe el contrato
 
@@ -173,4 +205,5 @@ Hoy: `nasa_power`, `soilgrids`, `copernicus_dem_glo90` en uso; `smap_l4` y `modi
 
 ## 6. Ejemplos
 
-Consultas listas en `athena/queries/`. Muestra real de dos celdas en `docs/data_sample/`.
+Consultas listas en `athena/queries/`. Muestra real de dos celdas en `docs/data_sample/` (incluye `v_cell_terrain`;
+`v_cell_daily` solo 2025 para que pese poco).

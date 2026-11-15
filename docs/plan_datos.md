@@ -29,6 +29,8 @@
 | R11 | Se agrega `frost_days_m2` (Tmin < −2 °C) para cultivos de invierno. Lo valida SCI. |
 | R12 | Workgroup con un límite de 1 GB por consulta; se ajusta cuando conozcamos el peso real. |
 | R13 | Se recortan alcances (ver §4): NDVI se lanza ya, pero es V1. Gold V0 sale con POWER + SoilGrids + humedad GWETROOT y se reemplaza con SMAP cuando llegue. |
+| R14 | (14-nov) Infraestructura con **Terraform** (`infra/data/`), no CloudFormation; estado en bucket propio. Elevación con **Copernicus DEM GLO-90** (ESA) en lugar de SRTM por AppEEARS, por la cola. |
+| R15 | (15-nov) **Gold v1** para cubrir la app (`docs/guia-de-la-app.md`), sin depender de AppEEARS: (1) `v_cell_daily` 1991-2025 + ET0 diaria; (2) terreno por celda (pendiente, orientación, bajíos fríos); (3) agua disponible (`awc_mm_per_m`) y factor K. Fuera por ahora: clima futuro NEX-GDDP, GRACE-FO, calidad del agua, rendimiento. Detalle: `handoff/sesion_2026-11-15_gold_v1.md`. |
 
 **Nota: ¿qué es SCI?** Es uno de los roles del equipo definidos en el plan del equipo: la persona "científica" que cura el catálogo de cultivos, escribe las reglas agronómicas y **define** los indicadores (qué es helada, qué umbral de calor, etc.). Nosotros los implementamos; los umbrales los aprueba SCI. Si nadie tiene ese rol, decides tú y queda marcado como "parámetro de diseño".
 

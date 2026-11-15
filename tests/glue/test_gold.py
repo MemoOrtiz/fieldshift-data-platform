@@ -5,6 +5,7 @@ import pytest
 import yaml
 
 from glue.lib import gold
+from glue.lib import indicators as ind
 
 with open("config/thresholds.yaml") as _f:
     THR = yaml.safe_load(_f)
@@ -72,10 +73,56 @@ def test_sources():
 
 def test_build_daily():
     dates = pd.date_range("2016-01-01", "2016-01-03", freq="D")
-    power = pd.DataFrame({c: 1.0 for c in gold.DAILY_COLS}, index=range(3))
+    power = pd.DataFrame({c: 1.0 for c in gold.DAILY_COLS if c != "et0_mm"}, index=range(3))
     power["zone_id"], power["cell_id"], power["date"] = "z", "c1", dates[::-1].date
     power["extra"] = 0
-    out = gold.build_daily(power)
+    cells = pd.DataFrame({"cell_id": ["c1"], "lat": [25.5]})
+    out = gold.build_daily(power, cells)
     assert list(out.columns) == gold.DAILY_COLS and out["date"].is_monotonic_increasing
+    assert (out["et0_mm"] == 0).all()                    # tmax == tmin -> no temperature range -> ET0 = 0
     with pytest.raises(ValueError):
-        gold.build_daily(pd.concat([power, power]))
+        gold.build_daily(pd.concat([power, power]), cells)
+    with pytest.raises(ValueError):
+        gold.build_daily(power, pd.DataFrame({"cell_id": ["other"], "lat": [25.5]}))
+
+
+def long_power(start="1991-01-01"):
+    """Synthetic 1991-2025 series for one cell with weather that changes every day."""
+    dates = pd.date_range(start, "2025-12-31", freq="D")
+    rng = np.random.default_rng(7)
+    t = 15 + 10 * np.sin(2 * np.pi * dates.day_of_year.to_numpy() / 365.0)
+    return pd.DataFrame({
+        "zone_id": "z", "cell_id": "c1", "date": dates.date,
+        "tmax_c": t + 8, "tmin_c": t - 8, "tmean_c": t,
+        "tmax_adj_c": t + 8 + rng.normal(0, 2, len(dates)), "tmin_adj_c": t - 8 + rng.normal(0, 2, len(dates)),
+        "tmean_adj_c": t, "temp_adj_applied": True,
+        "precip_mm": np.where(rng.random(len(dates)) < 0.15, rng.gamma(2, 6, len(dates)), 0.0),
+        "rad_mj_m2": 20.0, "rh_pct": 40.0, "wind_ms": 3.0, "wind_max_ms": rng.uniform(3, 14, len(dates)),
+        "gwetroot_frac": rng.uniform(0.1, 0.6, len(dates)),
+    })
+
+
+def test_long_series_keeps_indicators_in_window():
+    """1991-2025 in silver must give exactly the same indicators as the 2016-2025 series alone."""
+    cells = pd.DataFrame({"zone_id": ["z"], "cell_id": ["c1"], "lat": [25.5]})
+    full = long_power()
+    window = full[pd.to_datetime(full["date"]).dt.year >= 2016].reset_index(drop=True)
+    dec_full = gold.build_indicators_decade(full, cells, THR)
+    dec_win = gold.build_indicators_decade(window, cells, THR)
+    assert dec_full["year"].min() == 2016 and len(dec_full) == 10 * 36
+    pd.testing.assert_frame_equal(dec_full.reset_index(drop=True), dec_win.reset_index(drop=True))
+    first = dec_full[(dec_full.year == 2016) & (dec_full.decade == 1)]
+    assert int(first["dry_spell_max_d"].iloc[0]) <= 10       # the spell restarts on Jan 1 of the window
+
+    daily = gold.build_daily(full, cells)
+    assert pd.to_datetime(daily["date"]).min() == pd.Timestamp("1991-01-01")
+    assert not gold.validate_daily(daily, 1, THR)
+    assert gold.validate_daily(daily.iloc[1:], 1, THR)
+    # daily ET0 summed per decade == ET0 of indicators_decade (no gaps in the synthetic series)
+    d = daily.assign(dt=pd.to_datetime(daily["date"]))
+    d = d[d["dt"].dt.year >= 2016]
+    d["decade"] = ind.decade_of(d["dt"].dt.month.to_numpy(), d["dt"].dt.day.to_numpy())
+    sums = d.groupby([d["dt"].dt.year.rename("year"), "decade"])["et0_mm"].sum().reset_index()
+    merged = sums.merge(dec_full[["year", "decade", "et0_mm"]], on=["year", "decade"], suffixes=("_d", "_dec"))
+    assert len(merged) == 360
+    np.testing.assert_allclose(merged["et0_mm_d"], merged["et0_mm_dec"], rtol=1e-12)

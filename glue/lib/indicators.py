@@ -71,6 +71,29 @@ def et0_hargreaves(tmax_c, tmin_c, tmean_c, ra_mj):
     return 0.0023 * 0.408 * np.asarray(ra_mj, dtype="float64") * (tmean + 17.8) * np.sqrt(trange)
 
 
+# ---------- soil erodibility ----------
+USLE_US_TO_SI = 0.1317   # 0.01 (US t ac h)/(ac ft-tonf in) -> t ha h / (ha MJ mm) (Foster et al., 1981)
+
+
+def usle_k_williams(sand_pct, silt_pct, clay_pct, oc_pct):
+    """USLE soil erodibility K (t ha h / (ha MJ mm)), EPIC equation of Williams (1995).
+
+    Formula as in the SWAT+ theoretical documentation, eq. 4:1.1.5-4:1.1.9 (output in US units, then x0.1317).
+    sand/silt/clay in %, organic carbon in % (= soc_g_kg / 10). NaN in -> NaN out. An estimate.
+    """
+    ms = np.asarray(sand_pct, dtype="float64")
+    msilt = np.asarray(silt_pct, dtype="float64")
+    mc = np.asarray(clay_pct, dtype="float64")
+    oc = np.asarray(oc_pct, dtype="float64")
+    sn1 = 1.0 - ms / 100.0
+    f_csand = 0.2 + 0.3 * np.exp(-0.256 * ms * (1.0 - msilt / 100.0))
+    with np.errstate(invalid="ignore", divide="ignore"):
+        f_clsi = (msilt / (mc + msilt)) ** 0.3
+    f_orgc = 1.0 - 0.25 * oc / (oc + np.exp(3.72 - 2.95 * oc))
+    f_hisand = 1.0 - 0.7 * sn1 / (sn1 + np.exp(-5.51 + 22.9 * sn1))
+    return f_csand * f_clsi * f_orgc * f_hisand * USLE_US_TO_SI
+
+
 # ---------- gaps ----------
 def interpolate_small_gaps(values, max_gap=2):
     """Linear interpolation of interior gaps of at most max_gap days; longer gaps stay NaN.

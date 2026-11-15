@@ -11,6 +11,6 @@ RUN pip install --no-cache-dir --only-binary=:all: -r ${LAMBDA_TASK_ROOT}/requir
 
 COPY ingest/ ${LAMBDA_TASK_ROOT}/ingest/
 COPY data/cells.csv ${LAMBDA_TASK_ROOT}/data/cells.csv
-COPY config/zones.yaml ${LAMBDA_TASK_ROOT}/config/zones.yaml
+COPY config/zones.yaml config/thresholds.yaml ${LAMBDA_TASK_ROOT}/config/
 
 CMD ["ingest.handlers.power.handler"]

@@ -2,7 +2,7 @@
 
 Arguments: --LAKE_BUCKET  --CODE_ZIP  --DATA_VERSION auto|YYYYMMDDHH  --SSM_PARAMETER  --WORKGROUP
 Tables (fieldshift_gold): indicators_decade, climatology_decade, indicators_year, soil_profile, cells,
-zones, sources, daily. Then the views v_* are recreated on the new data_version and SSM is updated.
+zones, sources, daily, terrain. Then the views v_* are recreated on the new data_version and SSM is updated.
 Nothing is written or published unless every data-quality check passes.
 """
 import glob
@@ -62,18 +62,22 @@ def main():
     cells, v_cells = latest_silver("cells")
     zones, _ = latest_silver("zones")
     soil, v_soil = latest_silver("soil")
-    print(f"silver versions: power_daily={v_power} cells={v_cells} soil={v_soil}")
+    terrain, v_terrain = latest_silver("terrain")
+    print(f"silver versions: power_daily={v_power} cells={v_cells} soil={v_soil} terrain={v_terrain}")
 
     decades = gold.build_indicators_decade(power, cells, THRESHOLDS)
     clim = gold.build_climatology(decades, THRESHOLDS)
     years = gold.build_indicators_year(decades, THRESHOLDS)
-    daily = gold.build_daily(power)
+    daily = gold.build_daily(power, cells)
     sources = gold.build_sources(datetime.now(timezone.utc).strftime("%Y-%m-%d"), THRESHOLDS,
                                  has_elevation=bool(cells["cell_elev_m"].notna().all()))
 
     errors = gold.validate_gold(decades, clim, years, len(cells), THRESHOLDS)
+    errors += gold.validate_daily(daily, len(cells), THRESHOLDS)
     if len(soil) != len(cells) * 3:
         errors.append(f"soil_profile: {len(soil)} rows, expected {len(cells) * 3}")
+    if len(terrain) != len(cells) or set(terrain["cell_id"]) != set(cells["cell_id"]):
+        errors.append(f"terrain: {len(terrain)} rows, expected one per cell ({len(cells)})")
     if errors:
         raise RuntimeError("data quality failed, nothing published:\n" + "\n".join(errors))
 
@@ -85,6 +89,7 @@ def main():
     write(zones, "zones", version)
     write(sources, "sources", version)
     write(daily, "daily", version, {"date": "date"})
+    write(terrain, "terrain", version, {"aspect_dominant": "string"})
 
     for path in sorted(glob.glob(CODE_DIR + "/athena/views/*.sql")):
         with open(path) as f:
