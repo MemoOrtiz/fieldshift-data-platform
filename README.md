@@ -86,7 +86,8 @@ precedence.
 
 ## Running the tests
 
-With Python 3.12 in a virtual environment:
+With Python 3.12 in a virtual environment. On minimal Linux images, `rasterio` also needs the system library
+`libexpat` (`apt-get install libexpat1` on Debian-based images):
 
 ```bash
 pip install numpy pandas pyarrow pyproj pyyaml requests boto3 rasterio duckdb pytest ruff
@@ -113,7 +114,7 @@ terraform -chdir=infra/data init -backend-config=backend.hcl
 terraform -chdir=infra/data plan
 ```
 
-The state bucket must exist beforehand. The Lambda functions need the ingestion image
+The state bucket must exist beforehand. `terraform validate` passes on a clean clone. The Lambda functions need the ingestion image
 (`ingest/Dockerfile`, arm64) in the ECR repository before they can be created, so a first deployment has to
 create the repository first. Earthdata credentials, only needed for AppEEARS, go into AWS Secrets Manager and
 never into the repository. A deployment from an empty account has not been tested.
