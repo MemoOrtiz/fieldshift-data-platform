@@ -1,5 +1,6 @@
 -- Celda x año: totales y máximos anuales.
 -- Filtra la data_version vigente por dentro; gold_build la recrea al publicar ({data_version} se sustituye).
+-- Devuelve data_version para que la API rechace filas de otra publicación.
 CREATE OR REPLACE VIEW fieldshift_gold.v_cell_year AS
 SELECT
   cell_id,
@@ -23,6 +24,9 @@ SELECT
   windy_days,
   n_decades_complete,
   complete_year,
-  source_flags
+  source_flags,
+  hot_days_40,
+  frost_risk_days,
+  data_version
 FROM fieldshift_gold.indicators_year
 WHERE data_version = '{data_version}'

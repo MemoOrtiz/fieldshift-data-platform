@@ -1,5 +1,6 @@
 -- 36 filas por celda (decenas): climatología 2016-2025 y decenas vulnerables.
 -- Filtra la data_version vigente por dentro; gold_build la recrea al publicar ({data_version} se sustituye).
+-- Devuelve data_version para que la API rechace filas de otra publicación.
 CREATE OR REPLACE VIEW fieldshift_gold.v_cell_profile AS
 SELECT
   cell_id,
@@ -25,6 +26,9 @@ SELECT
   smp_p90,
   n_years,
   vulnerable,
-  vulnerable_reasons
+  vulnerable_reasons,
+  hot_prob_40,
+  frost_risk_prob,
+  data_version
 FROM fieldshift_gold.climatology_decade
 WHERE data_version = '{data_version}'

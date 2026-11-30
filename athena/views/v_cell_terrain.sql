@@ -1,5 +1,6 @@
 -- Celda: terreno desde Copernicus DEM GLO-90 (~90 m). Pendiente, orientación y bajío frío son estimaciones.
 -- Filtra la data_version vigente por dentro; gold_build la recrea al publicar ({data_version} se sustituye).
+-- Devuelve data_version para que la API rechace filas de otra publicación.
 CREATE OR REPLACE VIEW fieldshift_gold.v_cell_terrain AS
 SELECT
   cell_id,
@@ -13,6 +14,7 @@ SELECT
   aspect_dominant,
   aspect_dominant_share,
   cold_air_pooling_share,
-  n_pixels
+  n_pixels,
+  data_version
 FROM fieldshift_gold.terrain
 WHERE data_version = '{data_version}'

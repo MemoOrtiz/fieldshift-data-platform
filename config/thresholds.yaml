@@ -6,7 +6,8 @@ analysis_window: {start_year: 2016, end_year: 2025}
 raw_period: {start: "1991-01-01", end: "2025-12-31"}  # lo que se baja de POWER a raw
 frost_c: 0.0
 frost_hard_c: -2.0
-hot_c: [30, 32, 35, 38]
+frost_risk_c: 2.0             # "riesgo de helada" del front: Tmin <= 2 °C (helada a ras de suelo con aire sobre 0)
+hot_c: [30, 32, 35, 38, 40]   # 40 °C: lo pide el front (días sobre 40 °C)
 heavy_rain_mm: 25.0
 dry_day_mm: 1.0
 water_stress_pctl: 20
@@ -16,6 +17,17 @@ lapse_rate_c_per_km: 6.5       # corrección de temperatura por altura (estimaci
 vulnerable: {percentile: 75, min_prob: 0.2}
 max_gap_interp_days: 2
 max_null_frac_decade: 0.30
+climate_views:                 # v_cell_month (ventana de análisis) y v_cell_climate_summary (raw_period completo)
+  month_hot_c: [30, 35, 38, 40] # columnas mean_days_over_{X}c de v_cell_month (38: backend; 40: front)
+  very_heavy_rain_mm: 50.0     # days_per_year_over_50mm (además de heavy_rain_mm = 25)
+  rainy_month_mm: 40.0         # mes lluvioso: lluvia media del mes >= 40 mm (guía de la app §3.2)
+  gdd_base_c: 10.0             # grados-día: sum(min(Tmedia, tope) - base), sin negativos
+  gdd_cap_c: 30.0
+  par_fraction: 0.48           # DLI (mol/m²/día) = radiación MJ/m²/día x 0.48 x 4.57
+  par_mol_per_mj: 4.57
+  frost_season_split_month: 7  # última helada de primavera: antes del 1-jul; primera de otoño: desde el 1-jul
+  gumbel_min_days: 360         # año válido para el máximo anual de viento
+  return_periods: [10, 25, 50] # años; niveles de retorno de viento (Gumbel, método de momentos)
 terrain:                       # terreno por celda desde Copernicus DEM GLO-90 (estimaciones)
   aspect_min_slope_pct: 2      # orientación solo cuenta píxeles con pendiente > 2 %
   pool_window_m: 1000          # ventana para la elevación media local (bajío frío)

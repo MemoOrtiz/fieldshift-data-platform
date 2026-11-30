@@ -1,5 +1,6 @@
 -- Celda x profundidad (0-5, 5-15, 15-30 cm): suelo de SoilGrids.
 -- Filtra la data_version vigente por dentro; gold_build la recrea al publicar ({data_version} se sustituye).
+-- Devuelve data_version para que la API rechace filas de otra publicación.
 CREATE OR REPLACE VIEW fieldshift_gold.v_cell_soil AS
 SELECT
   cell_id,
@@ -42,6 +43,7 @@ SELECT
   k_factor,
   texture_class,
   valid_pixel_pct,
-  low_coverage
+  low_coverage,
+  data_version
 FROM fieldshift_gold.soil_profile
 WHERE data_version = '{data_version}'

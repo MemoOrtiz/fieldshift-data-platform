@@ -1,0 +1,43 @@
+-- 1 fila por celda: resúmenes de la serie diaria completa 1991-2025 (fechas de helada, lluvia anual, calor, viento).
+-- Filtra la data_version vigente por dentro; gold_build la recrea al publicar ({data_version} se sustituye).
+CREATE OR REPLACE VIEW fieldshift_gold.v_cell_climate_summary AS
+SELECT
+  cell_id,
+  zone_id,
+  years_first,
+  years_last,
+  n_years,
+  last_spring_frost_doy_p10,
+  last_spring_frost_doy_p50,
+  last_spring_frost_doy_p90,
+  first_fall_frost_doy_p10,
+  first_fall_frost_doy_p50,
+  first_fall_frost_doy_p90,
+  n_years_spring_frost,
+  n_years_fall_frost,
+  frost_free_days_p10,
+  frost_free_days_p50,
+  share_years_without_frost,
+  annual_precip_mean_mm,
+  annual_precip_p20_mm,
+  annual_precip_p80_mm,
+  annual_precip_cv,
+  precip_trend_mm_per_decade,
+  wet_day_p95_mm,
+  days_per_year_over_25mm,
+  days_per_year_over_50mm,
+  rainy_months,
+  annual_tmean_c,
+  tmean_trend_c_per_decade,
+  hottest_month,
+  annual_gdd_base10,
+  windiest_month,
+  annual_max_wind_mean_kmh,
+  record_wind_kmh,
+  wind_return_10y_kmh,
+  wind_return_25y_kmh,
+  wind_return_50y_kmh,
+  n_years_wind,
+  annual_mean_dli_mol_m2_day
+FROM fieldshift_gold.climate_summary
+WHERE data_version = '{data_version}'

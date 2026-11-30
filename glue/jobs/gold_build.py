@@ -2,10 +2,11 @@
 
 Arguments: --LAKE_BUCKET  --CODE_ZIP  --DATA_VERSION auto|YYYYMMDDHH  --SSM_PARAMETER  --WORKGROUP
 Tables (fieldshift_gold): indicators_decade, climatology_decade, indicators_year, soil_profile, cells,
-zones, sources, power_square_daily, terrain. Then the views v_* are recreated on the new data_version and SSM
-is updated. Stage 2 (decision C4): the daily weather is stored once per POWER square; v_cell_daily joins it
-with cells and computes the elevation-adjusted temperatures and ET0 in SQL. The indicators are computed per
-cell in batches of BATCH_SIZE cells (job timeout 60 min; ~5 ms per cell-decade series).
+zones, sources, power_square_daily, terrain, climate_month, climate_summary (gold v2.1).
+Then the views v_* are recreated on the new data_version and SSM is updated.
+Stage 2 (decision C4): the daily weather is stored once per POWER square; v_cell_daily joins it with cells
+and computes the elevation-adjusted temperatures and ET0 in SQL. The indicators are computed per cell in
+batches of BATCH_SIZE cells (job timeout 60 min; ~5 ms per cell-decade series).
 The former table `daily` (per cell) keeps only its old partitions (history); nothing new is written there.
 Nothing is written or published unless every data-quality check passes.
 """
@@ -78,11 +79,13 @@ def main():
         f"{len(cells)} cells, {square['power_key'].nunique()} POWER squares, {len(square)} square-days")
 
     decades, clim, years = gold.build_indicators_batched(square, cells, THRESHOLDS, BATCH_SIZE, log)
+    month, summary = gold.build_climate_batched(square, cells, THRESHOLDS, BATCH_SIZE, log)
     sources = gold.build_sources(datetime.now(timezone.utc).strftime("%Y-%m-%d"), THRESHOLDS,
                                  has_elevation=bool(cells["cell_elev_m"].notna().all()))
 
     errors = gold.validate_gold(decades, clim, years, len(cells), THRESHOLDS)
     errors += gold.validate_square_daily(square, cells, THRESHOLDS)
+    errors += gold.validate_climate(month, summary, len(cells), THRESHOLDS)
     if len(soil) != len(cells) * 3:
         errors.append(f"soil_profile: {len(soil)} rows, expected {len(cells) * 3}")
     if len(terrain) != len(cells) or set(terrain["cell_id"]) != set(cells["cell_id"]):
@@ -99,6 +102,8 @@ def main():
     write(sources, "sources", version)
     write(square.sort_values(["power_key", "date"]), "power_square_daily", version, {"date": "date"})
     write(terrain, "terrain", version, {"aspect_dominant": "string"})
+    write(month, "climate_month", version)
+    write(summary, "climate_summary", version, {"rainy_months": "string"})
 
     for path in sorted(glob.glob(CODE_DIR + "/athena/views/*.sql")):
         with open(path) as f:

@@ -1,5 +1,6 @@
 -- Celda x día (1991-2025): serie meteorológica diaria para escenarios y viento (spec c4-daily-series).
 -- Filtra la data_version vigente por dentro; gold_build la recrea al publicar ({data_version} se sustituye).
+-- Devuelve data_version para que la API rechace filas de otra publicación.
 --
 -- Desde la etapa 2 (decisión C4) gold guarda UNA serie por cuadro POWER (power_square_daily, ~55 km) y esta
 -- vista la reparte a las celdas de 9 km. Mismas columnas y valores que la tabla daily por celda de 2026111501:
@@ -28,6 +29,7 @@ WITH adj AS (
     d.wind_ms,
     d.wind_max_ms,
     d.gwetroot_frac,
+    d.data_version,
     c.lat * (pi() / 180.0E0) AS phi,
     2.0E0 * pi() * CAST(EXTRACT(DOY FROM d.date) AS DOUBLE) / 365.0E0 AS b
   FROM fieldshift_gold.power_square_daily d
@@ -77,6 +79,7 @@ SELECT
   wind_ms,
   wind_max_ms,
   gwetroot_frac,
+  data_version,
   0.0023E0 * 0.408E0 * ra_mj * (tmean_adj_c + 17.8E0)
     * sqrt(CASE WHEN trange_raw < 0.0E0 THEN 0.0E0 ELSE trange_raw END) AS et0_mm
 FROM ra

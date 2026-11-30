@@ -1,5 +1,6 @@
 -- Celda x año x decena: indicadores para el puntaje por año histórico.
 -- Filtra la data_version vigente por dentro; gold_build la recrea al publicar ({data_version} se sustituye).
+-- Devuelve data_version para que la API rechace filas de otra publicación.
 CREATE OR REPLACE VIEW fieldshift_gold.v_cell_indicators AS
 SELECT
   cell_id,
@@ -30,6 +31,9 @@ SELECT
   precip_src,
   sm_src,
   temp_adj_applied,
-  complete
+  complete,
+  hot_days_40,
+  frost_risk_days,
+  data_version
 FROM fieldshift_gold.indicators_decade
 WHERE data_version = '{data_version}'

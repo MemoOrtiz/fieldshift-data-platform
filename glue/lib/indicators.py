@@ -156,13 +156,15 @@ def decade_indicators(daily, lat_deg, thresholds):
     flags = {
         "frost_days": df["tmin_c"] < float(thresholds["frost_c"]),
         "frost_days_m2": df["tmin_c"] < float(thresholds["frost_hard_c"]),
+        "frost_risk_days": df["tmin_c"] <= float(thresholds.get("frost_risk_c", 2.0)),
         "heavy_rain_days": df["precip_mm"] > float(thresholds["heavy_rain_mm"]),
         "ws_days": df["smp"] < float(thresholds["water_stress_pctl"]),
         "windy_days": df["wind_max_ms"] > float(thresholds["windy_ms"]),
     }
     for hot in thresholds["hot_c"]:
         flags[f"hot_days_{int(hot)}"] = df["tmax_c"] > float(hot)
-    sources = {"frost_days": "tmin_c", "frost_days_m2": "tmin_c", "heavy_rain_days": "precip_mm",
+    sources = {"frost_days": "tmin_c", "frost_days_m2": "tmin_c", "frost_risk_days": "tmin_c",
+               "heavy_rain_days": "precip_mm",
                "ws_days": "smp", "windy_days": "wind_max_ms"}
     for name, flag in flags.items():
         src = df[sources.get(name, "tmax_c")]
@@ -209,6 +211,7 @@ def climatology(decades, thresholds, start_year=None, end_year=None):
     g = d.groupby("decade")
     out = pd.DataFrame({"n_years": g["year"].nunique()})
     prob_cols = {"frost_prob": "frost_days", "frost_m2_prob": "frost_days_m2",
+                 "frost_risk_prob": "frost_risk_days",
                  "heavy_rain_prob": "heavy_rain_days", "ws_prob": "ws_days", "windy_prob": "windy_days"}
     for hot in thresholds["hot_c"]:
         prob_cols[f"hot_prob_{int(hot)}"] = f"hot_days_{int(hot)}"
@@ -249,3 +252,41 @@ def vulnerable_flags(clim, thresholds):
             reasons[i].append(name)
     return pd.DataFrame({"vulnerable": [len(r) > 0 for r in reasons],
                          "vulnerable_reasons": [",".join(r) for r in reasons]}, index=clim.index)
+
+
+# ---------- climate summaries for v_cell_month / v_cell_climate_summary ----------
+EULER_GAMMA = 0.5772156649015329
+
+
+def gdd_daily(tmean_c, base_c=10.0, cap_c=30.0):
+    """Growing degree days of each day: min(Tmean, cap) - base, never negative. NaN stays NaN."""
+    t = np.minimum(np.asarray(tmean_c, dtype="float64"), cap_c)
+    out = t - base_c
+    return np.where(np.isnan(out), np.nan, np.maximum(out, 0.0))
+
+
+def dli_mol_m2_day(rad_mj_m2_day, par_fraction=0.48, mol_per_mj=4.57):
+    """Daily light integral (PAR, mol/m2/day) from global radiation (MJ/m2/day)."""
+    return np.asarray(rad_mj_m2_day, dtype="float64") * par_fraction * mol_per_mj
+
+
+def gumbel_return_levels(annual_maxima, periods=(10, 25, 50)):
+    """Gumbel (EV1) return levels by the method of moments: beta = sqrt(6) s / pi, mu = mean - 0.5772 beta,
+    x_T = mu - beta ln(-ln(1 - 1/T)). s = sample std (ddof=1). Needs >= 2 finite maxima, else NaN."""
+    x = np.asarray(annual_maxima, dtype="float64")
+    x = x[np.isfinite(x)]
+    if len(x) < 2:
+        return {int(p): np.nan for p in periods}
+    beta = np.sqrt(6.0) * x.std(ddof=1) / np.pi
+    mu = x.mean() - EULER_GAMMA * beta
+    return {int(p): float(mu - beta * np.log(-np.log(1.0 - 1.0 / p))) for p in periods}
+
+
+def trend_per_decade(years, values):
+    """Least-squares slope of values against year, times 10 (units per decade). NaN if < 2 points."""
+    y = np.asarray(years, dtype="float64")
+    v = np.asarray(values, dtype="float64")
+    ok = np.isfinite(y) & np.isfinite(v)
+    if ok.sum() < 2 or np.ptp(y[ok]) == 0:
+        return np.nan
+    return float(np.polyfit(y[ok], v[ok], 1)[0] * 10.0)
