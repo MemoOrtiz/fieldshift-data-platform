@@ -1,5 +1,8 @@
 # Plan de ingeniería de datos — Field Shift / RotaSat (v2, con tus decisiones)
 
+> **Documento histórico** (plan del 14-nov). Varias decisiones cambiaron; el estado actual está en
+> `data_contract.md` y `data_infra.md`.
+
 > Al aprobarlo se escribe en `docs/plan_datos.md`. Fecha: sáb 14-nov-2026 ≈ H5 (H0 = 09:00). Congelación: H32.
 > Prioridad: **MVP funcional y rápido**. Arquitectura: **Lambda por fuente → S3 raw → Glue (Python shell) → silver/gold → Athena**. Nada se procesa en la laptop.
 > Entorno local revisado: aws-cli 2 (perfil `default`), Docker, Python 3.12, Mac arm64. **No hay SAM ni `~/.netrc`.**

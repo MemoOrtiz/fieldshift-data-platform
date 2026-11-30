@@ -40,7 +40,8 @@
   "k_factor": 0.019191,
   "texture_class": "loam",
   "valid_pixel_pct": 96.036585,
-  "low_coverage": false
+  "low_coverage": false,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0461_c0822",
@@ -83,7 +84,8 @@
   "k_factor": 0.020547,
   "texture_class": "clay loam",
   "valid_pixel_pct": 96.036585,
-  "low_coverage": false
+  "low_coverage": false,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0461_c0822",
@@ -126,7 +128,8 @@
   "k_factor": 0.021137,
   "texture_class": "clay loam",
   "valid_pixel_pct": 96.036585,
-  "low_coverage": false
+  "low_coverage": false,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0463_c0845",
@@ -169,7 +172,8 @@
   "k_factor": 0.016843,
   "texture_class": "loam",
   "valid_pixel_pct": 86.802413,
-  "low_coverage": false
+  "low_coverage": false,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0463_c0845",
@@ -212,7 +216,8 @@
   "k_factor": 0.016687,
   "texture_class": "clay loam",
   "valid_pixel_pct": 86.802413,
-  "low_coverage": false
+  "low_coverage": false,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0463_c0845",
@@ -255,6 +260,7 @@
   "k_factor": 0.0181,
   "texture_class": "clay loam",
   "valid_pixel_pct": 86.802413,
-  "low_coverage": false
+  "low_coverage": false,
+  "data_version": "2026111508"
  }
 ]

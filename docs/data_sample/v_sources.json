@@ -11,7 +11,8 @@
   "license": "Licencia Copernicus DEM (uso libre con atribución)",
   "data_class": "observación",
   "status": "in_use",
-  "used_for": "elevación por celda para corregir la temperatura por altura; pendiente, orientación y bajíos fríos (estimaciones)"
+  "used_for": "elevación por celda para corregir la temperatura por altura; pendiente, orientación y bajíos fríos (estimaciones)",
+  "data_version": "2026111508"
  },
  {
   "source_id": "modis_ndvi",
@@ -25,7 +26,8 @@
   "license": "Datos abiertos de la NASA",
   "data_class": "observación",
   "status": "not_used",
-  "used_for": "no se integra en el MVP: AppEEARS no entregó datos a tiempo; ndvi_mean, bare_obs y bare_prob quedan vacías"
+  "used_for": "no se integra en el MVP: AppEEARS no entregó datos a tiempo; ndvi_mean, bare_obs y bare_prob quedan vacías",
+  "data_version": "2026111508"
  },
  {
   "source_id": "nasa_power",
@@ -39,7 +41,8 @@
   "license": "Datos abiertos de la NASA; citar NASA POWER",
   "data_class": "modelo (reanálisis MERRA-2)",
   "status": "in_use",
-  "used_for": "temperatura, lluvia, viento, humedad de raíz (GWETROOT), ET0 derivada"
+  "used_for": "temperatura, lluvia, viento, humedad de raíz (GWETROOT), ET0 derivada",
+  "data_version": "2026111508"
  },
  {
   "source_id": "smap_l4",
@@ -53,7 +56,8 @@
   "license": "Datos abiertos de la NASA",
   "data_class": "observación asimilada en modelo",
   "status": "not_used",
-  "used_for": "no se integra en el MVP: AppEEARS no entregó datos a tiempo; la humedad de raíz sale de POWER GWETROOT (modelo, ~55 km)"
+  "used_for": "no se integra en el MVP: AppEEARS no entregó datos a tiempo; la humedad de raíz sale de POWER GWETROOT (modelo, ~55 km)",
+  "data_version": "2026111508"
  },
  {
   "source_id": "soilgrids",
@@ -67,6 +71,7 @@
   "license": "CC BY 4.0",
   "data_class": "estimación (modelo sobre perfiles de suelo)",
   "status": "in_use",
-  "used_for": "textura, pH, carbono orgánico, nitrógeno, CEC, densidad aparente"
+  "used_for": "textura, pH, carbono orgánico, nitrógeno, CEC, densidad aparente",
+  "data_version": "2026111508"
  }
 ]

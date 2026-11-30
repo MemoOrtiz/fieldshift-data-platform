@@ -1,6 +1,10 @@
-# docs/referencia — Documentos de contexto
+# docs — Documentos
 
-Material de referencia del equipo. Para el estado actual manda `data_contract.md`.
+**Estado actual:** `data_contract.md`, `data_quality.md`, `data_access.md`, `data_infra.md` y `app_data_map.md`.
+`guia-de-la-app.md` describe la aplicación (hoy fuera de línea).
+
+**Historia:** `plan_datos.md` y los documentos `00`-`05` son material de contexto y planeación; la tabla indica su
+vigencia **al planear el proyecto**, no el estado final.
 
 | Archivo | Qué es | Vigencia |
 |---|---|---|
@@ -12,6 +16,8 @@ Material de referencia del equipo. Para el estado actual manda `data_contract.md
 | `05_arquitectura_aws_version_previa.md` | Arquitectura AWS con datos dentro de la imagen de la API | **Reemplazada** por la arquitectura vigente (Lambda ingesta → S3 → Glue → Athena → API). Sigue sirviendo para frontend (S3 + CloudFront), API en Lambda, CI/CD y seguridad |
 
 ## Cambios posteriores que estos documentos no reflejan
+
+- Estado final: todo Coahuila (2,992 celdas, 5 regiones); SMAP y NDVI no se integraron (ver `data_contract.md`).
 
 - Zonas: Sureste, La Laguna, Norte y Centro-Desierto de Coahuila (~140 celdas), con `zone_id` en todas las tablas.
 - Datos: Glue (Python shell) + Glue Data Catalog + Athena con reutilización de resultados; sin DynamoDB; presupuesto 100 USD.

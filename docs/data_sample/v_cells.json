@@ -11,7 +11,8 @@
   "power_cell_lat": 25.5,
   "power_cell_lon": -103.125,
   "power_elev_m": 1222.82,
-  "climate_shared_by_n_cells": 49
+  "climate_shared_by_n_cells": 49,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0463_c0845",
@@ -25,6 +26,7 @@
   "power_cell_lat": 25.5,
   "power_cell_lon": -101.25,
   "power_elev_m": 1611.58,
-  "climate_shared_by_n_cells": 49
+  "climate_shared_by_n_cells": 49,
+  "data_version": "2026111508"
  }
 ]

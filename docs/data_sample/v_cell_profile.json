@@ -25,7 +25,8 @@
   "vulnerable": false,
   "vulnerable_reasons": "",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.7
+  "frost_risk_prob": 0.7,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0461_c0822",
@@ -53,7 +54,8 @@
   "vulnerable": true,
   "vulnerable_reasons": "frost",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.5
+  "frost_risk_prob": 0.5,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0461_c0822",
@@ -81,7 +83,8 @@
   "vulnerable": true,
   "vulnerable_reasons": "frost,water_stress",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.5
+  "frost_risk_prob": 0.5,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0461_c0822",
@@ -109,7 +112,8 @@
   "vulnerable": false,
   "vulnerable_reasons": "",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.3
+  "frost_risk_prob": 0.3,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0461_c0822",
@@ -137,7 +141,8 @@
   "vulnerable": false,
   "vulnerable_reasons": "",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.3
+  "frost_risk_prob": 0.3,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0461_c0822",
@@ -165,7 +170,8 @@
   "vulnerable": false,
   "vulnerable_reasons": "",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.0
+  "frost_risk_prob": 0.0,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0461_c0822",
@@ -193,7 +199,8 @@
   "vulnerable": false,
   "vulnerable_reasons": "",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.0
+  "frost_risk_prob": 0.0,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0461_c0822",
@@ -221,7 +228,8 @@
   "vulnerable": false,
   "vulnerable_reasons": "",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.0
+  "frost_risk_prob": 0.0,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0461_c0822",
@@ -249,7 +257,8 @@
   "vulnerable": false,
   "vulnerable_reasons": "",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.0
+  "frost_risk_prob": 0.0,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0461_c0822",
@@ -277,7 +286,8 @@
   "vulnerable": false,
   "vulnerable_reasons": "",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.0
+  "frost_risk_prob": 0.0,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0461_c0822",
@@ -305,7 +315,8 @@
   "vulnerable": false,
   "vulnerable_reasons": "",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.0
+  "frost_risk_prob": 0.0,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0461_c0822",
@@ -333,7 +344,8 @@
   "vulnerable": false,
   "vulnerable_reasons": "",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.0
+  "frost_risk_prob": 0.0,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0461_c0822",
@@ -361,7 +373,8 @@
   "vulnerable": true,
   "vulnerable_reasons": "heat",
   "hot_prob_40": 0.1,
-  "frost_risk_prob": 0.0
+  "frost_risk_prob": 0.0,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0461_c0822",
@@ -389,7 +402,8 @@
   "vulnerable": true,
   "vulnerable_reasons": "heat",
   "hot_prob_40": 0.4,
-  "frost_risk_prob": 0.0
+  "frost_risk_prob": 0.0,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0461_c0822",
@@ -417,7 +431,8 @@
   "vulnerable": true,
   "vulnerable_reasons": "heat",
   "hot_prob_40": 0.5,
-  "frost_risk_prob": 0.0
+  "frost_risk_prob": 0.0,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0461_c0822",
@@ -445,7 +460,8 @@
   "vulnerable": true,
   "vulnerable_reasons": "heat",
   "hot_prob_40": 0.5,
-  "frost_risk_prob": 0.0
+  "frost_risk_prob": 0.0,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0461_c0822",
@@ -473,7 +489,8 @@
   "vulnerable": true,
   "vulnerable_reasons": "heat",
   "hot_prob_40": 0.4,
-  "frost_risk_prob": 0.0
+  "frost_risk_prob": 0.0,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0461_c0822",
@@ -501,7 +518,8 @@
   "vulnerable": true,
   "vulnerable_reasons": "heat",
   "hot_prob_40": 0.3,
-  "frost_risk_prob": 0.0
+  "frost_risk_prob": 0.0,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0461_c0822",
@@ -529,7 +547,8 @@
   "vulnerable": true,
   "vulnerable_reasons": "water_stress",
   "hot_prob_40": 0.1,
-  "frost_risk_prob": 0.0
+  "frost_risk_prob": 0.0,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0461_c0822",
@@ -557,7 +576,8 @@
   "vulnerable": false,
   "vulnerable_reasons": "",
   "hot_prob_40": 0.3,
-  "frost_risk_prob": 0.0
+  "frost_risk_prob": 0.0,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0461_c0822",
@@ -585,7 +605,8 @@
   "vulnerable": false,
   "vulnerable_reasons": "",
   "hot_prob_40": 0.3,
-  "frost_risk_prob": 0.0
+  "frost_risk_prob": 0.0,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0461_c0822",
@@ -613,7 +634,8 @@
   "vulnerable": true,
   "vulnerable_reasons": "heat,water_stress",
   "hot_prob_40": 0.2,
-  "frost_risk_prob": 0.0
+  "frost_risk_prob": 0.0,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0461_c0822",
@@ -641,7 +663,8 @@
   "vulnerable": true,
   "vulnerable_reasons": "water_stress",
   "hot_prob_40": 0.1,
-  "frost_risk_prob": 0.0
+  "frost_risk_prob": 0.0,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0461_c0822",
@@ -669,7 +692,8 @@
   "vulnerable": true,
   "vulnerable_reasons": "water_stress",
   "hot_prob_40": 0.1,
-  "frost_risk_prob": 0.0
+  "frost_risk_prob": 0.0,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0461_c0822",
@@ -697,7 +721,8 @@
   "vulnerable": false,
   "vulnerable_reasons": "",
   "hot_prob_40": 0.1,
-  "frost_risk_prob": 0.0
+  "frost_risk_prob": 0.0,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0461_c0822",
@@ -725,7 +750,8 @@
   "vulnerable": false,
   "vulnerable_reasons": "",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.0
+  "frost_risk_prob": 0.0,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0461_c0822",
@@ -753,7 +779,8 @@
   "vulnerable": false,
   "vulnerable_reasons": "",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.0
+  "frost_risk_prob": 0.0,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0461_c0822",
@@ -781,7 +808,8 @@
   "vulnerable": false,
   "vulnerable_reasons": "",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.0
+  "frost_risk_prob": 0.0,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0461_c0822",
@@ -809,7 +837,8 @@
   "vulnerable": false,
   "vulnerable_reasons": "",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.0
+  "frost_risk_prob": 0.0,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0461_c0822",
@@ -837,7 +866,8 @@
   "vulnerable": false,
   "vulnerable_reasons": "",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.0
+  "frost_risk_prob": 0.0,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0461_c0822",
@@ -865,7 +895,8 @@
   "vulnerable": false,
   "vulnerable_reasons": "",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.0
+  "frost_risk_prob": 0.0,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0461_c0822",
@@ -893,7 +924,8 @@
   "vulnerable": false,
   "vulnerable_reasons": "",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.1
+  "frost_risk_prob": 0.1,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0461_c0822",
@@ -921,7 +953,8 @@
   "vulnerable": false,
   "vulnerable_reasons": "",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.0
+  "frost_risk_prob": 0.0,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0461_c0822",
@@ -949,7 +982,8 @@
   "vulnerable": false,
   "vulnerable_reasons": "",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.2
+  "frost_risk_prob": 0.2,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0461_c0822",
@@ -977,7 +1011,8 @@
   "vulnerable": false,
   "vulnerable_reasons": "",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.3
+  "frost_risk_prob": 0.3,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0461_c0822",
@@ -1005,7 +1040,8 @@
   "vulnerable": false,
   "vulnerable_reasons": "",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.4
+  "frost_risk_prob": 0.4,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0463_c0845",
@@ -1033,7 +1069,8 @@
   "vulnerable": true,
   "vulnerable_reasons": "frost",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.9
+  "frost_risk_prob": 0.9,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0463_c0845",
@@ -1061,7 +1098,8 @@
   "vulnerable": true,
   "vulnerable_reasons": "frost",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.9
+  "frost_risk_prob": 0.9,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0463_c0845",
@@ -1089,7 +1127,8 @@
   "vulnerable": true,
   "vulnerable_reasons": "frost",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 1.0
+  "frost_risk_prob": 1.0,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0463_c0845",
@@ -1117,7 +1156,8 @@
   "vulnerable": true,
   "vulnerable_reasons": "frost",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.5
+  "frost_risk_prob": 0.5,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0463_c0845",
@@ -1145,7 +1185,8 @@
   "vulnerable": true,
   "vulnerable_reasons": "frost",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.4
+  "frost_risk_prob": 0.4,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0463_c0845",
@@ -1173,7 +1214,8 @@
   "vulnerable": true,
   "vulnerable_reasons": "water_stress",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.2
+  "frost_risk_prob": 0.2,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0463_c0845",
@@ -1201,7 +1243,8 @@
   "vulnerable": true,
   "vulnerable_reasons": "water_stress",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.0
+  "frost_risk_prob": 0.0,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0463_c0845",
@@ -1229,7 +1272,8 @@
   "vulnerable": false,
   "vulnerable_reasons": "",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.2
+  "frost_risk_prob": 0.2,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0463_c0845",
@@ -1257,7 +1301,8 @@
   "vulnerable": false,
   "vulnerable_reasons": "",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.2
+  "frost_risk_prob": 0.2,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0463_c0845",
@@ -1285,7 +1330,8 @@
   "vulnerable": false,
   "vulnerable_reasons": "",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.0
+  "frost_risk_prob": 0.0,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0463_c0845",
@@ -1313,7 +1359,8 @@
   "vulnerable": true,
   "vulnerable_reasons": "water_stress",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.0
+  "frost_risk_prob": 0.0,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0463_c0845",
@@ -1341,7 +1388,8 @@
   "vulnerable": false,
   "vulnerable_reasons": "",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.0
+  "frost_risk_prob": 0.0,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0463_c0845",
@@ -1369,7 +1417,8 @@
   "vulnerable": true,
   "vulnerable_reasons": "heat",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.0
+  "frost_risk_prob": 0.0,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0463_c0845",
@@ -1397,7 +1446,8 @@
   "vulnerable": true,
   "vulnerable_reasons": "heat",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.0
+  "frost_risk_prob": 0.0,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0463_c0845",
@@ -1425,7 +1475,8 @@
   "vulnerable": true,
   "vulnerable_reasons": "heat",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.0
+  "frost_risk_prob": 0.0,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0463_c0845",
@@ -1453,7 +1504,8 @@
   "vulnerable": true,
   "vulnerable_reasons": "heat",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.0
+  "frost_risk_prob": 0.0,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0463_c0845",
@@ -1481,7 +1533,8 @@
   "vulnerable": true,
   "vulnerable_reasons": "heat",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.0
+  "frost_risk_prob": 0.0,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0463_c0845",
@@ -1509,7 +1562,8 @@
   "vulnerable": true,
   "vulnerable_reasons": "heat",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.0
+  "frost_risk_prob": 0.0,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0463_c0845",
@@ -1537,7 +1591,8 @@
   "vulnerable": false,
   "vulnerable_reasons": "",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.0
+  "frost_risk_prob": 0.0,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0463_c0845",
@@ -1565,7 +1620,8 @@
   "vulnerable": true,
   "vulnerable_reasons": "heat,water_stress",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.0
+  "frost_risk_prob": 0.0,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0463_c0845",
@@ -1593,7 +1649,8 @@
   "vulnerable": false,
   "vulnerable_reasons": "",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.0
+  "frost_risk_prob": 0.0,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0463_c0845",
@@ -1621,7 +1678,8 @@
   "vulnerable": false,
   "vulnerable_reasons": "",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.0
+  "frost_risk_prob": 0.0,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0463_c0845",
@@ -1649,7 +1707,8 @@
   "vulnerable": false,
   "vulnerable_reasons": "",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.0
+  "frost_risk_prob": 0.0,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0463_c0845",
@@ -1677,7 +1736,8 @@
   "vulnerable": false,
   "vulnerable_reasons": "",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.0
+  "frost_risk_prob": 0.0,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0463_c0845",
@@ -1705,7 +1765,8 @@
   "vulnerable": true,
   "vulnerable_reasons": "heavy_rain",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.0
+  "frost_risk_prob": 0.0,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0463_c0845",
@@ -1733,7 +1794,8 @@
   "vulnerable": false,
   "vulnerable_reasons": "",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.0
+  "frost_risk_prob": 0.0,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0463_c0845",
@@ -1761,7 +1823,8 @@
   "vulnerable": false,
   "vulnerable_reasons": "",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.0
+  "frost_risk_prob": 0.0,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0463_c0845",
@@ -1789,7 +1852,8 @@
   "vulnerable": false,
   "vulnerable_reasons": "",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.0
+  "frost_risk_prob": 0.0,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0463_c0845",
@@ -1817,7 +1881,8 @@
   "vulnerable": false,
   "vulnerable_reasons": "",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.0
+  "frost_risk_prob": 0.0,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0463_c0845",
@@ -1845,7 +1910,8 @@
   "vulnerable": false,
   "vulnerable_reasons": "",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.2
+  "frost_risk_prob": 0.2,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0463_c0845",
@@ -1873,7 +1939,8 @@
   "vulnerable": false,
   "vulnerable_reasons": "",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.0
+  "frost_risk_prob": 0.0,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0463_c0845",
@@ -1901,7 +1968,8 @@
   "vulnerable": false,
   "vulnerable_reasons": "",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.2
+  "frost_risk_prob": 0.2,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0463_c0845",
@@ -1929,7 +1997,8 @@
   "vulnerable": false,
   "vulnerable_reasons": "",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.4
+  "frost_risk_prob": 0.4,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0463_c0845",
@@ -1957,7 +2026,8 @@
   "vulnerable": true,
   "vulnerable_reasons": "frost",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.5
+  "frost_risk_prob": 0.5,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0463_c0845",
@@ -1985,7 +2055,8 @@
   "vulnerable": true,
   "vulnerable_reasons": "frost",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.7
+  "frost_risk_prob": 0.7,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0463_c0845",
@@ -2013,6 +2084,7 @@
   "vulnerable": true,
   "vulnerable_reasons": "frost",
   "hot_prob_40": 0.0,
-  "frost_risk_prob": 0.6
+  "frost_risk_prob": 0.6,
+  "data_version": "2026111508"
  }
 ]

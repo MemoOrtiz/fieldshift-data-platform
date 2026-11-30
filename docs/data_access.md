@@ -55,10 +55,13 @@ boto3_session=session, ctas_approach=False)`.
 ## Publicaciones
 
 Cada publicación de DATA crea una partición nueva, recrea las vistas y actualiza
-`/fieldshift/data_version`. La API detecta el cambio leyendo ese parámetro. Publicaciones previstas:
-integración de SMAP (humedad) y de NDVI (suelo descubierto); no cambian nombres de columnas.
+`/fieldshift/data_version`. La API detecta el cambio leyendo ese parámetro. Versión vigente documentada:
+`2026111508`. No hay publicaciones previstas; SMAP y NDVI no se integraron.
+
+Las 8 vistas que usó la API (`v_cells`, `v_cell_profile`, `v_cell_indicators`, `v_cell_year`, `v_cell_soil`,
+`v_cell_daily`, `v_cell_terrain`, `v_sources`) devuelven `data_version`, para rechazar filas de otra publicación.
 
 ## Sin AWS
 
-`docs/data_sample/` trae una muestra real de las siete vistas para dos celdas, con las mismas columnas y
+`docs/data_sample/` trae una muestra real de las diez vistas para dos celdas, con las mismas columnas y
 tipos que devuelve Athena, para pruebas locales y para el proveedor `fixture`.

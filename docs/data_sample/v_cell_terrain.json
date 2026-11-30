@@ -11,7 +11,8 @@
   "aspect_dominant": "SO",
   "aspect_dominant_share": 0.19863,
   "cold_air_pooling_share": 0.017382,
-  "n_pixels": 10528
+  "n_pixels": 10528,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0463_c0845",
@@ -25,6 +26,7 @@
   "aspect_dominant": "E",
   "aspect_dominant_share": 0.191706,
   "cold_air_pooling_share": 0.010828,
-  "n_pixels": 10528
+  "n_pixels": 10528,
+  "data_version": "2026111508"
  }
 ]

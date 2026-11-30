@@ -23,7 +23,8 @@
   "complete_year": true,
   "source_flags": "precip=power;sm=power_gwetroot;temp=elevation_adjusted",
   "hot_days_40": 1,
-  "frost_risk_days": 7
+  "frost_risk_days": 7,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0461_c0822",
@@ -49,7 +50,8 @@
   "complete_year": true,
   "source_flags": "precip=power;sm=power_gwetroot;temp=elevation_adjusted",
   "hot_days_40": 7,
-  "frost_risk_days": 5
+  "frost_risk_days": 5,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0461_c0822",
@@ -75,7 +77,8 @@
   "complete_year": true,
   "source_flags": "precip=power;sm=power_gwetroot;temp=elevation_adjusted",
   "hot_days_40": 8,
-  "frost_risk_days": 11
+  "frost_risk_days": 11,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0461_c0822",
@@ -101,7 +104,8 @@
   "complete_year": true,
   "source_flags": "precip=power;sm=power_gwetroot;temp=elevation_adjusted",
   "hot_days_40": 5,
-  "frost_risk_days": 3
+  "frost_risk_days": 3,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0461_c0822",
@@ -127,7 +131,8 @@
   "complete_year": true,
   "source_flags": "precip=power;sm=power_gwetroot;temp=elevation_adjusted",
   "hot_days_40": 2,
-  "frost_risk_days": 7
+  "frost_risk_days": 7,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0461_c0822",
@@ -153,7 +158,8 @@
   "complete_year": true,
   "source_flags": "precip=power;sm=power_gwetroot;temp=elevation_adjusted",
   "hot_days_40": 4,
-  "frost_risk_days": 8
+  "frost_risk_days": 8,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0461_c0822",
@@ -179,7 +185,8 @@
   "complete_year": true,
   "source_flags": "precip=power;sm=power_gwetroot;temp=elevation_adjusted",
   "hot_days_40": 4,
-  "frost_risk_days": 8
+  "frost_risk_days": 8,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0461_c0822",
@@ -205,7 +212,8 @@
   "complete_year": true,
   "source_flags": "precip=power;sm=power_gwetroot;temp=elevation_adjusted",
   "hot_days_40": 28,
-  "frost_risk_days": 4
+  "frost_risk_days": 4,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0461_c0822",
@@ -231,7 +239,8 @@
   "complete_year": true,
   "source_flags": "precip=power;sm=power_gwetroot;temp=elevation_adjusted",
   "hot_days_40": 17,
-  "frost_risk_days": 2
+  "frost_risk_days": 2,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0461_c0822",
@@ -257,7 +266,8 @@
   "complete_year": true,
   "source_flags": "precip=power;sm=power_gwetroot;temp=elevation_adjusted",
   "hot_days_40": 5,
-  "frost_risk_days": 5
+  "frost_risk_days": 5,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0463_c0845",
@@ -283,7 +293,8 @@
   "complete_year": true,
   "source_flags": "precip=power;sm=power_gwetroot;temp=elevation_adjusted",
   "hot_days_40": 0,
-  "frost_risk_days": 25
+  "frost_risk_days": 25,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0463_c0845",
@@ -309,7 +320,8 @@
   "complete_year": true,
   "source_flags": "precip=power;sm=power_gwetroot;temp=elevation_adjusted",
   "hot_days_40": 0,
-  "frost_risk_days": 13
+  "frost_risk_days": 13,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0463_c0845",
@@ -335,7 +347,8 @@
   "complete_year": true,
   "source_flags": "precip=power;sm=power_gwetroot;temp=elevation_adjusted",
   "hot_days_40": 0,
-  "frost_risk_days": 26
+  "frost_risk_days": 26,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0463_c0845",
@@ -361,7 +374,8 @@
   "complete_year": true,
   "source_flags": "precip=power;sm=power_gwetroot;temp=elevation_adjusted",
   "hot_days_40": 0,
-  "frost_risk_days": 17
+  "frost_risk_days": 17,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0463_c0845",
@@ -387,7 +401,8 @@
   "complete_year": true,
   "source_flags": "precip=power;sm=power_gwetroot;temp=elevation_adjusted",
   "hot_days_40": 0,
-  "frost_risk_days": 25
+  "frost_risk_days": 25,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0463_c0845",
@@ -413,7 +428,8 @@
   "complete_year": true,
   "source_flags": "precip=power;sm=power_gwetroot;temp=elevation_adjusted",
   "hot_days_40": 0,
-  "frost_risk_days": 18
+  "frost_risk_days": 18,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0463_c0845",
@@ -439,7 +455,8 @@
   "complete_year": true,
   "source_flags": "precip=power;sm=power_gwetroot;temp=elevation_adjusted",
   "hot_days_40": 0,
-  "frost_risk_days": 19
+  "frost_risk_days": 19,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0463_c0845",
@@ -465,7 +482,8 @@
   "complete_year": true,
   "source_flags": "precip=power;sm=power_gwetroot;temp=elevation_adjusted",
   "hot_days_40": 0,
-  "frost_risk_days": 15
+  "frost_risk_days": 15,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0463_c0845",
@@ -491,7 +509,8 @@
   "complete_year": true,
   "source_flags": "precip=power;sm=power_gwetroot;temp=elevation_adjusted",
   "hot_days_40": 0,
-  "frost_risk_days": 11
+  "frost_risk_days": 11,
+  "data_version": "2026111508"
  },
  {
   "cell_id": "E9_r0463_c0845",
@@ -517,6 +536,7 @@
   "complete_year": true,
   "source_flags": "precip=power;sm=power_gwetroot;temp=elevation_adjusted",
   "hot_days_40": 0,
-  "frost_risk_days": 8
+  "frost_risk_days": 8,
+  "data_version": "2026111508"
  }
 ]
