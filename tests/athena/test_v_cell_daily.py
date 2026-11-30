@@ -70,8 +70,10 @@ def both():
 
 def test_same_columns_and_rows(both):
     sql, py = both
-    assert list(sql.columns) == V1_COLUMNS == ["cell_id", "zone_id"] + [c for c in gold.DAILY_COLS
-                                                                       if c not in ("cell_id", "zone_id")]
+    assert V1_COLUMNS == ["cell_id", "zone_id"] + [c for c in gold.DAILY_COLS if c not in ("cell_id", "zone_id")]
+    # the view also returns data_version (just before et0_mm, as the live view the API used)
+    assert list(sql.columns) == V1_COLUMNS[:-1] + ["data_version", V1_COLUMNS[-1]]
+    assert (sql["data_version"] == "v2").all()
     assert len(sql) == len(py) == 4 * len(pd.date_range("2015-01-01", "2025-12-31"))
     assert (sql["cell_id"].to_numpy() == py["cell_id"].to_numpy()).all()
     assert (pd.to_datetime(sql["date"]).to_numpy() == pd.to_datetime(py["date"]).to_numpy()).all()
