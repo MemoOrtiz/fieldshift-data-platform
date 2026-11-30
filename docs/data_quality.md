@@ -254,8 +254,64 @@ Agrega `v_cell_month`, `v_cell_climate_summary` y las columnas `frost_risk_days`
 
 1. SMAP y NDVI no se integran en el MVP (decisión C1); retomarlos solo si se reabre AppEEARS.
 2. Decidir con SCI el tratamiento de las 32 celdas con AWC < 30 mm/m (§8.3) y revisar las heladas del Centro (§8.2).
-3. Validar días con helada contra datos diarios de estación (CLICOM/SMN); confirmar el sesgo cálido de Tmax en Saltillo.
+3. Heladas comparadas con 5 estaciones GHCN-Daily (§10.1). Falta repetirlo con CLICOM/SMN y resolver el sesgo de Tmax.
 4. Confirmar con SCI los umbrales (viento 10 m/s, calor 35 °C para vulnerabilidad, piso de 0.2) y los de terreno
    (bajío: 15 m bajo la media de 1 km y pendiente < 3 %).
 5. Confirmar el factor 0.1317 de K con la fuente original y, si hay tiempo, contrastar el AWC con una tabla de
    retención por textura (por ejemplo Saxton y Rawls, 2006).
+
+## 10. Revisión posterior (29-nov-2026): heladas contra estaciones y celdas con poca agua disponible
+
+No se cambió ningún dato ni umbral. Es una revisión de `data_version = 2026111508`.
+
+### 10.1 Heladas y temperatura diaria contra estaciones
+
+**Método:** NOAA GHCN-Daily (público, `noaa-ghcn-pds`), observaciones sin marca de calidad, 2016-2025. Cada
+estación se compara con la celda que la contiene en `v_cell_daily` (temperatura ajustada por altura), **solo en los
+días con dato de ambos**. "Por año" = eventos por cada 365 días comparados. "Detecta" = fracción de los días con
+helada en la estación que gold también marca. "Falsas" = fracción de las heladas de gold sin helada en la estación.
+
+| | Saltillo | Torreón | Monclova | Piedras Negras | Monterrey |
+|---|---|---|---|---|---|
+| Elevación estación / celda (m) | 1,790 / 1,932 | 1,124 / 1,123 | 615 / 619 | 250 / 232 | 515 / 544 |
+| Días comparados (cobertura) | 1,800 (49 %) | 2,330 (64 %) | 1,614 (44 %) | 1,814 (50 %) | 1,534 (42 %) |
+| Sesgo Tmin / error absoluto medio (°C) | −0.13 / 1.78 | −0.58 / 1.64 | −0.34 / 1.46 | +1.09 / 1.51 | +0.75 / 2.05 |
+| Sesgo Tmax (°C) | −2.03 | −2.73 | −2.15 | −1.23 | +2.00 |
+| Heladas < 0 °C por año: estación / gold | 12.2 / 11.0 | 0.6 / 0.8 | 2.3 / 2.5 | 2.8 / 1.0 | 1.2 / 0.0 |
+| < 0 °C: detecta / falsas | 60 % / 33 % | 50 % / 60 % | 80 % / 27 % | 36 % / 0 % | 0 % / — |
+| ≤ +2 °C por año: estación / gold | 26.2 / 20.3 | 2.5 / 5.3 | 4.5 / 6.1 | 9.9 / 4.0 | 2.1 / 0.7 |
+| ≤ +2 °C: detecta / falsas | 58 % / 25 % | 62 % / 71 % | 90 % / 33 % | 37 % / 10 % | 22 % / 33 % |
+| < 0 °C por año sin ajuste por altura | 3.9 | 2.2 | 2.5 | 1.6 | 6.7 |
+
+Sesgo = gold − estación. Monterrey está en la malla, fuera de Coahuila.
+
+**Lectura:**
+- En Saltillo, Torreón y Monclova el número anual de heladas < 0 °C queda cerca del observado; en Saltillo el
+  ajuste por altura lo acerca claramente (3.9 sin ajuste, 11.0 con ajuste, 12.2 observadas).
+- **Acertar el día es otra cosa:** gold detecta entre 36 % y 80 % de las heladas en cuatro estaciones y ninguna en
+  Monterrey. Sirve como frecuencia zonal aproximada, **no como aviso de helada**.
+- En Piedras Negras (y Monterrey) gold **subestima** las heladas.
+- Las máximas de gold salen 1-3 °C **más frías** que la estación en cuatro casos. Esto contrasta con §6, donde
+  Saltillo salía ~2 °C más cálido contra las normales 1991-2020 de otra estación y otra celda. El sesgo de Tmax
+  **no está resuelto**.
+
+**Límites:** cobertura de 42-64 % de los días y quizá desigual entre estaciones del año; el día de la estación puede
+no coincidir con el día UTC; una estación es un punto y la celda mide ~9 km, con clima de ~55 km; no se verificó el
+origen ni el control de calidad de cada serie más allá de las marcas de GHCN; son solo cinco estaciones.
+
+### 10.2 Las 32 celdas con agua disponible < 30 mm/m
+
+| Región | Profundidad | Celdas | AWC mínimo (mm/m) | Arcilla media | wv0033 / wv1500 medios (m³/m³) |
+|---|---|---|---|---|---|
+| Carbonífera | 0-5 cm | 4 | 23.5 | 28.2 % | 0.198 / 0.171 |
+| Carbonífera | 5-15 cm | 10 | 18.0 | 30.2 % | 0.200 / 0.175 |
+| Carbonífera | 15-30 cm | 30 | 5.5 | 33.6 % | 0.201 / 0.179 |
+| Norte | 0-5 cm | 1 | 28.7 | 29.6 % | 0.208 / 0.180 |
+| Norte | 15-30 cm | 2 | 21.3 | 37.1 % | 0.203 / 0.181 |
+
+(Una celda puede aparecer en varias filas.) En 28 de las 32 hay al menos otra profundidad con AWC ≥ 30 mm/m; en
+4 no. Ninguna está marcada con baja cobertura de píxeles. La causa visible es que las dos capas de SoilGrids
+quedan muy juntas.
+
+**Recomendación (la decide ciencia):** no modificar los datos; quien los consuma debería tratar `awc_mm_per_m` < 30
+como **poco confiable** y no usarlo para descartar cultivos. Cualquier valor sustituto necesitaría una referencia.
