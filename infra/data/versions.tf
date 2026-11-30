@@ -10,8 +10,9 @@ terraform {
 
   # Estado en bucket propio de DATA (creado a mano una vez: versionado, privado, cifrado).
   # Separado del estado del equipo de la API (nasa-farm-tfstate-*).
+  # El nombre del bucket va en backend.hcl (no versionado; ver backend.example.hcl):
+  #   terraform init -backend-config=backend.hcl
   backend "s3" {
-    bucket       = "fieldshift-tfstate-<AWS_ACCOUNT_ID>"
     key          = "fieldshift-data/terraform.tfstate"
     region       = "us-west-2"
     encrypt      = true

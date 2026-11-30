@@ -14,3 +14,8 @@ data/raw/
 build/
 .DS_Store
 .terraform.lock.hcl.bak
+
+# local only
+data/appeears_tasks.json
+*.tfvars
+backend.hcl

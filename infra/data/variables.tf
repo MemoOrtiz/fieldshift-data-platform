@@ -5,8 +5,8 @@ variable "region" {
 }
 
 variable "account_id" {
-  type    = string
-  default = "<AWS_ACCOUNT_ID>"
+  type        = string
+  description = "AWS account ID (set it in terraform.tfvars, not committed)"
 }
 
 variable "project" {
