@@ -1,5 +1,5 @@
 {
- "data_version": "2026111507",
+ "data_version": "2026111508",
  "cells": {
   "saltillo": "E9_r0463_c0845",
   "la_laguna": "E9_r0461_c0822"
@@ -12,6 +12,8 @@
   "v_cell_soil": 6,
   "v_cell_daily": 730,
   "v_cell_terrain": 2,
+  "v_cell_month": 24,
+  "v_cell_climate_summary": 2,
   "v_sources": 5
  },
  "note": "Muestra real de fieldshift_gold. v_cell_daily solo trae 2025 (la vista cubre 1991-2025); el resto, completo para estas celdas."

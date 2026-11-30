@@ -3,7 +3,8 @@
 > **Para:** BE y DATA. **Objetivo:** saber de dónde sale cada campo que pinta el front y detectar rápido
 > qué se rompe si el front cambia sus tipos.
 > **Base:** `nasa-farm-front/app/src/api/types.ts` en el commit `837b9fb` (14-nov-2026 23:48 UTC) y
-> `docs/guia-de-la-app.md` §3. Datos: `data_version = 2026111507`, contrato `docs/data_contract.md` v2.
+> `docs/guia-de-la-app.md` §3, contrastado con el schema del backend `app/api/schemas/profile.py` (`main` en `afae356`).
+> Datos: `data_version = 2026111508`, contrato `docs/data_contract.md` v2.1.
 > Si `types.ts` cambia después de ese commit, revisar este mapa (en especial las filas ⚠️).
 
 ## Cómo leer las tablas
@@ -32,27 +33,38 @@
 
 ## 2. Clima (`ClimateProfile`)
 
-| Campo del front | Vista / columnas | Cálculo | Estado |
+Desde gold v2.1 los bloques de clima salen **ya calculados** de `v_cell_month` (12 filas, 2016-2025) y
+`v_cell_climate_summary` (1 fila, 1991-2025): BE ya no necesita leer `v_cell_daily` para el perfil. Los nombres del
+schema de BE (`app/api/schemas/profile.py`) van entre paréntesis cuando difieren de los del front. Consulta lista:
+`athena/queries/07_api_cell_climate.sql`.
+
+| Campo del front (schema de BE) | Vista / columnas | Cálculo | Estado |
 |---|---|---|---|
 | `source_id` | `v_sources` (`nasa_power`) | — | ✅ |
-| `years` | `v_cell_daily.date` | `[1991, 2025]` | ✅ |
+| `years` | `v_cell_climate_summary.years_first`, `years_last` | gold | ✅ |
 | `elevation_m` | `v_cells.cell_elev_m` | gold | ✅ |
-| **frost** `threshold_c` | — | Front: helada ≤ 0 °C; gold: Tmin < 0 °C | ⚠️ BE cuenta sobre `tmin_adj_c` con el operador del front |
-| frost `risk_threshold_c` | `v_cell_daily.tmin_adj_c` | Front: **riesgo ≤ +2 °C** (helada a ras de suelo). Gold `frost_days_m2` es **< −2 °C** (helada fuerte): **no son lo mismo** | ⚠️ BE calcula desde la diaria |
-| frost `last_spring_frost`, `first_fall_frost` (P10/P50/P90) | `v_cell_daily.tmin_adj_c` | BE: por año, última helada antes del 1-jul y primera después; percentiles entre 35 años | 🔧 |
-| frost `frost_free_days`, `share_years_without_frost`, `years_analyzed` | `v_cell_daily` | BE | 🔧 |
-| frost `by_month[]` (`prob_any_frost`, `mean_frost_days`, `mean_frost_risk_days`, `record_tmin_c`) | `v_cell_daily.tmin_adj_c` | BE, por mes | 🔧 |
-| **rain** `annual_mean_mm`, `annual_p20_mm`, `annual_p80_mm`, `annual_cv`, `trend_mm_per_decade` | `v_cell_daily.precip_mm` | BE: suma anual y estadísticos (35 años). `v_cell_year.precip_mm` solo tiene 10 años | 🔧 |
-| rain `rainy_months` (media ≥ 40 mm), `wet_day_p95_mm`, `days_per_year_over_25mm/50mm`, `by_month[]` | `v_cell_daily.precip_mm` | BE | 🔧 |
-| **heat** `by_month[].mean_tmax_c/mean_tmin_c/record_tmax_c` | `v_cell_daily.tmax_adj_c`, `tmin_adj_c` | BE | 🔧 |
-| heat `mean_days_over_30c/35c/40c` | `v_cell_daily.tmax_adj_c` | BE. Gold tiene umbrales 30/32/35/**38**, no 40 | ⚠️ 40 °C solo desde la diaria |
-| heat `mean_gdd_base10`, `annual_gdd_base10` | `v_cell_daily.tmean_adj_c` | BE: Σ(Tmedia − 10), tope 30 °C | 🔧 |
-| heat `annual_mean_c`, `trend_c_per_decade`, `hottest_month` | `v_cell_daily` | BE | 🔧 |
-| **wind** `annual_max_mean_kmh`, `record_kmh`, `windiest_month`, `by_month[]` | `v_cell_daily.wind_max_ms` (10 m) | BE, × 3.6 | 🔧 |
-| wind `return_levels_kmh[]`, `gust_factor_assumed` | `v_cell_daily.wind_max_ms` | BE: Gumbel sobre máximos anuales (35); ráfaga = × 1.4 (supuesto del front) | 🔧 |
-| **light** `by_month[].mean_solar_mj_m2_day`, `mean_dli_mol_m2_day`, `annual_mean_dli_mol_m2_day` | `v_cell_daily.rad_mj_m2` | BE: DLI = MJ × 0.48 × 4.57. POWER da la radiación en malla de 1° | 🔧 |
-| **risk_calendar[]** (52 semanas: `p_frost`, `p_frost_risk`, `p_heat_35c`, `p_heavy_rain`, `p_dry_week`, `mean_*`) | `v_cell_daily` | BE por **semana**. Gold tiene probabilidades por **decena** en `v_cell_profile` (10 años): se pueden usar como respaldo, pero no tienen la misma forma | ⚠️ |
-| risk_calendar `p_hail_proxy` | `v_cell_daily` + `v_cells.cell_elev_m` | BE: proxy de la guía (§3.7). Evidencia baja | 🔧 |
+| frost `threshold_c` | 0 °C (`config/thresholds.yaml`) | Gold usa Tmin < 0 °C; el front dice ≤ 0 °C (diferencia despreciable con datos continuos) | ✅ |
+| frost `risk_threshold_c` (BE: `severe_threshold_c`) | +2 °C (front) / −2 °C (BE) | **El front y el schema de BE no piden lo mismo**: el front quiere riesgo ≤ +2 °C y BE helada fuerte < −2 °C. Gold entrega **las dos** | ✅ (BE decide cuál mostrar) |
+| frost `last_spring_frost`, `first_fall_frost` (P10/P50/P90) | `v_cell_climate_summary.last_spring_frost_doy_p10/p50/p90`, `first_fall_frost_doy_p10/p50/p90` | gold, 35 años. BE convierte día del año a `MM-DD`. NULL si ningún año heló en esa temporada | ✅ |
+| frost `frost_free_days`, `share_years_without_frost`, `years_analyzed` | `frost_free_days_p10/p50`, `share_years_without_frost`, `n_years` | gold | ✅ |
+| frost `by_month[].prob_any_frost` | `v_cell_month.frost_prob` | gold | ✅ |
+| frost `by_month[].mean_frost_days`, `record_tmin_c` | `mean_frost_days`, `record_tmin_c` | gold | ✅ |
+| frost `by_month[].mean_frost_risk_days` (BE: `mean_severe_frost_days`) | `mean_frost_risk_days` (≤ +2 °C) y `mean_severe_frost_days` (< −2 °C) | gold, las dos | ✅ |
+| rain `annual_mean_mm`, `annual_p20_mm`, `annual_p80_mm`, `annual_cv`, `trend_mm_per_decade` | `v_cell_climate_summary.annual_precip_mean_mm`, `_p20_mm`, `_p80_mm`, `annual_precip_cv`, `precip_trend_mm_per_decade` | gold, 35 años | ✅ |
+| rain `rainy_months` | `rainy_months` (texto `"6,7,8,9"`) | BE parte el texto en lista | ✅ |
+| rain `wet_day_p95_mm`, `days_per_year_over_25mm/50mm` | mismas columnas | gold | ✅ |
+| rain `by_month[]` (`mean_mm`, `p20_mm`, `p80_mm`, `mean_heavy_rain_days`) | `v_cell_month.mean_precip_mm`, `p20_precip_mm`, `p80_precip_mm`, `mean_heavy_rain_days` | gold | ✅ |
+| heat `by_month[].mean_tmax_c/mean_tmin_c/record_tmax_c/mean_gdd_base10` | mismas columnas en `v_cell_month` | gold | ✅ |
+| heat `mean_days_over_30c/35c/40c` (BE: `30c/35c/38c`) | `mean_days_over_30c`, `_35c`, `_38c`, `_40c` | gold, las cuatro | ✅ |
+| heat `annual_mean_c`, `trend_c_per_decade`, `hottest_month`, `annual_gdd_base10` | `annual_tmean_c`, `tmean_trend_c_per_decade`, `hottest_month`, `annual_gdd_base10` | gold | ✅ |
+| wind `annual_max_mean_kmh`, `record_kmh`, `windiest_month` | `annual_max_wind_mean_kmh`, `record_wind_kmh`, `windiest_month` | gold, ya en km/h | ✅ |
+| wind `by_month[]` (`mean_daily_max_kmh`, `record_kmh`) | `v_cell_month.mean_daily_max_wind_kmh`, `record_wind_kmh` | gold, km/h | ✅ |
+| wind `return_levels_kmh[].sustained_kmh` | `wind_return_10y_kmh`, `_25y_kmh`, `_50y_kmh` | gold (Gumbel, método de momentos) | ✅ |
+| wind `estimated_gust_kmh`, `gust_factor_assumed` | — | BE: sostenido × 1.4 (supuesto del front) | 🔧 una línea |
+| light `by_month[]`, `annual_mean_dli_mol_m2_day` | `v_cell_month.mean_solar_mj_m2_day`, `mean_dli_mol_m2_day`; `v_cell_climate_summary.annual_mean_dli_mol_m2_day` | gold | ✅ |
+| **risk_calendar** | `v_cell_profile` (36 decenas) | El schema de BE ya adoptó **decenas** (`RiskDecade`), no las 52 semanas del front: `p_frost` = `frost_prob`, `p_frost_severe` = `frost_m2_prob`, `p_heat_35c` = `hot_prob_35`, `p_heavy_rain` = `heavy_rain_prob`, `p_water_stress` = `ws_prob`, `precip_p50_mm` = `precip_p50`, `et0_p50_mm` = `et0_p50`, `vulnerable`, `vulnerable_reasons` (texto con comas → lista) | ✅ (decenas) |
+| risk_calendar `p_frost_risk` (solo front) | `v_cell_profile.frost_risk_prob` | gold | ✅ |
+| risk_calendar `p_hail_proxy` | `v_cell_daily` + `v_cells.cell_elev_m` | BE: proxy de evidencia baja | 🔧 |
 
 ## 3. Suelo (`SoilProfile`)
 
@@ -86,9 +98,9 @@
 
 | Campo del front | Vista / columnas | Cálculo | Estado |
 |---|---|---|---|
-| `et.by_month[].et0_mm` | `v_cell_daily.et0_mm` (o `v_cell_indicators.et0_mm` por `month`) | BE: suma mensual media | 🔧 |
+| `et.by_month[].et0_mm` | `v_cell_month.mean_et0_mm` | gold | ✅ |
 | `et.by_month[].et_mm` (ET real, MODIS MOD16) | — | Sin fuente | ⛔ |
-| `water_balance_by_month[].p_minus_et0_mm` | `v_cell_indicators.p_minus_et0_mm` (por `month`) o la diaria | BE agrega por mes | 🔧 |
+| `water_balance_by_month[].p_minus_et0_mm` | `v_cell_month.mean_p_minus_et0_mm` | gold | ✅ |
 | `soil_moisture.by_month[].mean_m3_m3` | `v_cell_daily.gwetroot_frac` | **No es m³/m³**: es fracción de saturación 0-1 de un modelo (POWER, ~55 km). SMAP no se integra | ⚠️ BE cambia la etiqueta o devuelve `null` + `gap` |
 | `groundwater` (GRACE) | — | Sin fuente | ⛔ |
 
@@ -112,8 +124,8 @@
 
 | Bloque del front | Insumo en gold | Estado |
 |---|---|---|
-| `GreenhouseReport.wind` | `v_cell_daily.wind_max_ms` (retorno 10/25/50 años) | 🔧 |
-| `GreenhouseReport.light` | `v_cell_daily.rad_mj_m2` | 🔧 |
+| `GreenhouseReport.wind` | `v_cell_climate_summary.wind_return_10y/25y/50y_kmh` (BE interpola la resistencia declarada) | ✅ |
+| `GreenhouseReport.light` | `v_cell_month.mean_dli_mol_m2_day` (BE aplica la transmisión de la cubierta) | ✅ |
 | `GreenhouseReport.temperature.heating_degree_hours_base12` | `v_cell_daily.tmin_adj_c` | 🔧 |
 | `GreenhouseReport.temperature.hours_over_35c_outside` | Solo hay datos **diarios**: BE estima horas con un supuesto | ⚠️ |
 | `GreenhouseReport.co2` (OCO-2) | No está en el lake | ⛔ (valor de referencia fijo) |
@@ -121,12 +133,14 @@
 | Motores de aptitud y rotación (`SuitabilityDetail`, `Strategy`) | Insumos: `v_cell_daily`, `v_cell_indicators`, `v_cell_profile`, `v_cell_soil`, `v_cell_terrain` | ➖ (BE + SCI) |
 | `Crop` (catálogo), calidad del agua, granizo declarado | — | ➖ (SCI / agricultor) |
 
-## 9. Resumen de los ⚠️ (lo que más fácil se rompe)
+## 9. Resumen de los ⚠️ (estado tras gold v2.1)
 
-1. **Umbral de "riesgo de helada":** el front usa ≤ +2 °C; gold `frost_days_m2` es < −2 °C. Calcular desde la diaria.
-2. **Calor > 40 °C:** no hay columna en gold; contar en la diaria.
-3. **Calendario de riesgos por semana:** gold tiene decenas; BE agrega la diaria por semana.
-4. **Humedad del suelo:** gold da fracción de saturación de modelo, no m³/m³ de SMAP.
-5. **Textura y orientación:** el front espera un solo valor no nulo; gold da uno por capa y NULL si es plano.
-6. **Etiqueta de terreno:** el front dice SRTM 30 m; el dato es Copernicus DEM GLO-90 (~90 m).
-7. **Viento:** gold da m/s y el front espera km/h.
+| # | Desajuste | Estado |
+|---|---|---|
+| 1 | Riesgo de helada ≤ +2 °C (front) vs helada fuerte < −2 °C (BE) | ✅ Gold entrega las dos (`frost_risk_*` y `*_severe_*` / `frost_m2_prob`); BE elige qué mostrar |
+| 2 | Calor > 40 °C (front) vs > 38 °C (BE) | ✅ Gold entrega 30/35/38/40 |
+| 3 | Calendario por semana (front) vs decenas (BE) | ✅ BE ya adoptó decenas; `v_cell_profile` lo sirve |
+| 4 | Humedad del suelo en m³/m³ | ⚠️ Los datos mandan: es fracción de saturación de modelo (POWER). BE cambia la etiqueta o devuelve `null` + `gap` |
+| 5 | Textura y orientación únicas o no nulas | ✅ El schema de BE ya admite nulos; textura = capa `0-5` |
+| 6 | Etiqueta de terreno "SRTM 30 m" | ⚠️ Texto del front y del fixture de BE (`"srtm"`): el dato es `copernicus_dem_glo90` |
+| 7 | Viento en km/h | ✅ Las vistas nuevas ya lo dan en km/h |

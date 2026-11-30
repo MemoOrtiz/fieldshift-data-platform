@@ -70,6 +70,8 @@ def main() -> None:
         "v_cell_soil": f"SELECT * FROM v_cell_soil WHERE cell_id IN ({ids}) ORDER BY cell_id, depth_top_cm",
         "v_cell_daily": f"SELECT * FROM v_cell_daily WHERE cell_id IN ({ids}) AND year(date) = 2025 ORDER BY cell_id, date",
         "v_cell_terrain": f"SELECT * FROM v_cell_terrain WHERE cell_id IN ({ids}) ORDER BY cell_id",
+        "v_cell_month": f"SELECT * FROM v_cell_month WHERE cell_id IN ({ids}) ORDER BY cell_id, month",
+        "v_cell_climate_summary": f"SELECT * FROM v_cell_climate_summary WHERE cell_id IN ({ids}) ORDER BY cell_id",
         "v_sources": "SELECT * FROM v_sources ORDER BY source_id",
     }
     version = ssm.get_parameter(Name="/fieldshift/data_version")["Parameter"]["Value"]

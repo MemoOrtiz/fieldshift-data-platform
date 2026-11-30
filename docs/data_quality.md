@@ -1,8 +1,8 @@
 # Reporte de calidad de datos — Field Shift
 
-> Versión publicada: `data_version = 2026111507` (Coahuila completo, 15-nov-2026). Cifras tomadas de Athena sobre
+> Versión publicada: `data_version = 2026111508` (gold v2.1: Coahuila completo + vistas de clima, 15-nov-2026). Cifras tomadas de Athena sobre
 > las vistas `v_*`. Consultas reproducibles: `athena/queries/12_validation_quality.sql`,
-> `14_validation_coahuila.sql`, `13_validation_gold_v1.sql`, `10_validation_dry_years.sql`,
+> `14_validation_coahuila.sql`, `15_validation_gold_v21.sql`, `13_validation_gold_v1.sql`, `10_validation_dry_years.sql`,
 > `11_validation_frost_by_elevation.sql`.
 > **Cómo leer este reporte:** §1 y §8 describen la versión vigente (2,992 celdas, 5 regiones). Las §2-§7 son la
 > validación histórica de las 136 celdas de las 4 zonas originales (`2026111500`/`2026111501`); siguen vigentes
@@ -211,6 +211,44 @@ La lluvia diaria de 217.8 mm en el Sureste es el máximo de 35 años en la regi�
 3. **En el historial de Glue, la corrida de `fieldshift-gold-build` del 15-nov aparece en `FAILED` a propósito**:
    se corrió con un parámetro SSM de prueba para escribir tablas y vistas sin publicar hasta validar. El único error
    fue `AccessDenied` al escribir ese parámetro; `/fieldshift/data_version` se publicó a mano tras la validación.
+
+### 8.4 Gold v2.1 (15-nov-2026, `data_version = 2026111508`)
+
+Agrega `v_cell_month`, `v_cell_climate_summary` y las columnas `frost_risk_days`, `hot_days_40`, `frost_risk_prob`,
+`hot_prob_40`. Consultas: `athena/queries/15_validation_gold_v21.sql`. Job de gold: 776 s (tope 60 min).
+
+| Prueba | Resultado |
+|---|---|
+| Regresión de **todas** las columnas existentes vs `2026111507` en las 2,992 celdas: `indicators_decade` (1,077,120 filas), `climatology_decade` (107,712), `indicators_year` (29,920), `soil_profile`, `terrain`, `cells`, `power_square_daily` (1,073,856) | **0 diferencias** |
+| `v_cell_daily` de Derramadero vs `2026111507` | idéntica (17 columnas, 12,784 filas) |
+| Columnas nuevas: riesgo de helada ≥ helada; calor 40 ≤ 38; nulos | 0 violaciones, 0 nulos |
+| `v_cell_month`: 35,904 filas = 2,992 × 12, 0 duplicados | Pasa |
+| Σ 12 meses de `v_cell_month` vs `v_cell_year` (lluvia, ET0, heladas) | diferencia máx. 10⁻¹² |
+| `v_cell_climate_summary`: 2,992 filas, 35 años, P10 ≤ P50 ≤ P90 en fechas de helada, retorno 10 < 25 < 50 años | Pasa |
+| **Schema del backend**: con las vistas se arman los bloques `Climate` y `Water` del perfil y se validan con los modelos Pydantic de `app/api/schemas/profile.py` (`main` `afae356`, pydantic 2.14.3, Python 3.13) | **2,992 de 2,992 celdas válidas** |
+| Bytes por consulta de una celda | `v_cell_month` 2.8 MB, `v_cell_climate_summary` 0.2 MB (el máximo sigue en `v_cell_indicators`, 37.7 MB) |
+
+**Sentido físico (1991-2025, medianas por región).**
+
+| Región | Última helada de primavera (P50) | Primera helada de otoño (P50) | Años sin helada | Lluvia anual | Tendencia lluvia | T media | Tendencia T | Viento sostenido 50 años |
+|---|---|---|---|---|---|---|---|---|
+| Sureste | día 42 (11-feb) | día 342 (8-dic) | 15 % | 407 mm | +17.7 mm/década | 18.7 °C | +0.37 °C/década | 61 km/h |
+| La Laguna | día 21 (21-ene) | día 347 (13-dic) | 17 % | 291 mm | −9.6 | 20.4 °C | +0.49 | 65 km/h |
+| Centro-Desierto | día 47 (16-feb) | día 336 (2-dic) | 3 % | 331 mm | −9.8 | 19.8 °C | +0.46 | 63 km/h |
+| Carbonífera | día 21 (21-ene) | día 350 (16-dic) | 31 % | 431 mm | −0.8 | 22.8 °C | +0.34 | 58 km/h |
+| Norte | día 41 (10-feb) | día 343 (9-dic) | 8 % | 470 mm | −24.3 | 22.0 °C | +0.45 | 62 km/h |
+
+- **Saltillo** (`E9_r0463_c0846`): lluvia 329 mm (SMN 1991-2020: 330 mm), meses lluviosos junio-septiembre, última
+  helada P50 13-feb y P90 12-mar ("siembra segura"), primera helada P50 5-dic. **Arteaga** (`E9_r0463_c0847`, más
+  alta): última helada P90 21-mar y 481 mm. Coincide con lo conocido.
+- Las temperaturas suben en todas las regiones (+0.3 a +0.5 °C por década); por eso los indicadores siguen en
+  2016-2025 y la serie larga solo se usa para fechas y extremos.
+- **Pocos años con helada:** 1 celda nunca heló en primavera (fechas NULL), 2 nunca en otoño y 11 sin días libres
+  de helada calculables. 25 celdas del Sureste (tierras bajas del este, fuera de Coahuila) tienen menos de 10 años
+  con helada de primavera: sus percentiles se basan en pocos años (`n_years_spring_frost`). BE puede bajar la
+  confianza cuando ese valor sea < 10.
+- El viento de retorno es **sostenido** (máximo diario de POWER a 10 m, malla de ~55 km). La ráfaga × 1.4 es un
+  supuesto del front; validar con SCI antes de usarla para invernaderos.
 
 ## 9. Pendientes de calidad
 

@@ -1,8 +1,12 @@
 # Contrato de datos — Field Shift (gold en Athena)
 
 > **De:** ingeniería de datos (DATA). **Para:** backend (BE) y quien consuma los datos.
-> **Versión del contrato:** v2 (15-nov-2026, Coahuila completo). **Datos publicados:** `data_version = 2026111507`.
-> Cambios desde v1.1 (**no rompen nada**: mismas vistas, columnas, tipos y unidades): cobertura de **todo
+> **Versión del contrato:** v2.1 (15-nov-2026). **Datos publicados:** `data_version = 2026111508`.
+> Cambios desde v2 (**no rompen nada**, solo se agregan): vistas nuevas **`v_cell_month`** (12 meses por celda) y
+> **`v_cell_climate_summary`** (fechas de helada, lluvia, calor y viento de 1991-2025), para que BE arme los bloques
+> de clima del perfil sin leer `v_cell_daily`; columnas nuevas al final de `v_cell_indicators` y `v_cell_year`
+> (`hot_days_40`, `frost_risk_days`) y de `v_cell_profile` (`hot_prob_40`, `frost_risk_prob`).
+> v2 (`2026111507`): cambios desde v1.1 (**no rompen nada**: mismas vistas, columnas, tipos y unidades): cobertura de **todo
 > Coahuila** (136 → **2,992 celdas**, 4 → **5 regiones**, se suma `coah-carbonifera`); las 136 celdas anteriores
 > conservan su `cell_id` e indicadores idénticos. SMAP y NDVI siguen fuera del MVP.
 > Historia: v1.1 (`2026111501`) sumó `v_cell_daily` 1991-2025 + `et0_mm`, `v_cell_terrain` y agua/K en `v_cell_soil`.
@@ -28,8 +32,11 @@ ssm = boto3.client("ssm", region_name="us-west-2")
 
 **Reglas de uso**
 - Consultar **solo las vistas `v_*`**. Las tablas de gold y todo silver son internos y pueden cambiar.
-- Las vistas ya filtran la versión vigente por dentro y **no exponen `data_version`**. Cada publicación
-  recrea las vistas y actualiza el parámetro SSM; para saber si hay datos nuevos, vigilar ese parámetro.
+- Las vistas filtran la versión vigente por dentro. Las 8 que usa la API (`v_cell_daily`, `v_cell_indicators`,
+  `v_cell_profile`, `v_cell_soil`, `v_cell_terrain`, `v_cell_year`, `v_cells`, `v_sources`) además **devuelven
+  `data_version`** (en `v_cell_daily`, antes de `et0_mm`; en las demás, al final) para que la API rechace filas de
+  otra publicación. `v_cell_month` y `v_cell_climate_summary` no la devuelven. Cada publicación recrea las vistas
+  y actualiza el parámetro SSM.
 - Consultas parametrizadas; nunca concatenar texto del usuario.
 - Si se usa reutilización de resultados de Athena, máximo 60 minutos (Athena no detecta que cambió el dato
   debajo de una vista). Para la carga completa en memoria, lanzar las consultas sin reutilización.
@@ -66,6 +73,8 @@ ssm = boto3.client("ssm", region_name="us-west-2")
 | `v_cell_soil` | `cell_id, depth_cm` | 8,976 | Reglas de pH y textura, salud del suelo |
 | `v_cell_daily` | `cell_id, date` | 38,249,728 | Serie diaria 1991-2025 para escenarios, heladas, viento y demanda de agua |
 | `v_cell_terrain` | `cell_id` | 2,992 | Elevación, pendiente, orientación y bajíos fríos |
+| `v_cell_month` | `cell_id, month` | 35,904 | Bloques `by_month` del perfil (heladas, lluvia, calor, viento, luz, ET0), 2016-2025 |
+| `v_cell_climate_summary` | `cell_id` | 2,992 | Fechas de helada, lluvia anual, tendencias, viento de retorno (1991-2025) |
 | `v_sources` | `source_id` | 5 | Atribuciones (`GET /sources`) |
 
 Todas (menos `v_sources`) traen `zone_id`. **Siempre filtrar por `cell_id`**: ninguna vista está pensada para
@@ -109,7 +118,9 @@ administrativo.
 |---|---|---|
 | `cell_id`, `zone_id`, `decade`, `month` | | Clave y mes (1-12) |
 | `frost_prob`, `frost_m2_prob` | double | Fracción de años con ≥ 1 día de Tmin < 0 °C / < −2 °C en la decena |
+| `frost_risk_prob` | double | (v2.1, al final de la vista) Igual con Tmin **≤ +2 °C**: el "riesgo de helada" del front |
 | `hot_prob_30`, `hot_prob_32`, `hot_prob_35`, `hot_prob_38` | double | Fracción de años con ≥ 1 día de Tmax sobre ese umbral |
+| `hot_prob_40` | double | (v2.1, al final de la vista) Igual con 40 °C |
 | `heavy_rain_prob` | double | Fracción de años con ≥ 1 día de lluvia > 25 mm |
 | `ws_prob` | double | Fracción de años con ≥ 1 día de estrés hídrico (percentil de humedad < 20) |
 | `windy_prob` | double | Fracción de años con ≥ 1 día de viento máximo > 10 m/s |
@@ -128,7 +139,9 @@ administrativo.
 | `cell_id`, `zone_id`, `year`, `decade`, `month`, `n_days` | | Clave, mes y días de la decena |
 | `tmax_mean`, `tmin_mean` | double | Medias de Tmax y Tmin **ajustadas por altura** (°C) |
 | `frost_days`, `frost_days_m2` | bigint | Días con Tmin ajustada < 0 °C / < −2 °C |
+| `frost_risk_days` | bigint | (v2.1, al final de la vista) Días con Tmin ajustada **≤ +2 °C** (riesgo de helada del front) |
 | `hot_days_30`, `hot_days_32`, `hot_days_35`, `hot_days_38` | bigint | Días con Tmax ajustada sobre el umbral. El motor usa el más cercano a la T crítica del cultivo |
+| `hot_days_40` | bigint | (v2.1, al final de la vista) Días con Tmax ajustada > 40 °C |
 | `precip_mm` | double | Lluvia total de la decena |
 | `et0_mm` | double | ET de referencia, Hargreaves-Samani (FAO-56), total de la decena |
 | `p_minus_et0_mm` | double | Lluvia − ET0 (balance hídrico simple) |
@@ -150,6 +163,7 @@ administrativo.
 `hot_days_30/32/35/38`, `precip_mm`, `et0_mm`, `p_minus_et0_mm`, `heavy_rain_days`, `ws_days`, `windy_days`;
 máximos anuales `dry_spell_max_d` y `wind_max_ms`; `n_decades_complete` (0-36), `complete_year` (boolean) y
 `source_flags` (texto, por ejemplo `precip=power;sm=power_gwetroot;temp=elevation_adjusted`).
+v2.1 agrega al final `hot_days_40` y `frost_risk_days` (totales anuales).
 
 ### 3.5 `v_cell_soil` (celda × profundidad)
 
@@ -207,6 +221,56 @@ Hoy: `nasa_power`, `soilgrids`, `copernicus_dem_glo90` en uso; `smap_l4` y `modi
 (SMAP y NDVI no se integran en el MVP; la interfaz no debe presentarlos como fuentes activas).
 Nota: `nasa_power.period` dice la ventana de indicadores (2016-2025); la serie diaria cubre 1991-2025.
 
+### 3.8 `v_cell_month` (celda × mes, 2016-2025) — v2.1
+
+Hecha para los bloques `by_month` del perfil. Calculada sobre la serie diaria (temperaturas ajustadas por altura).
+**Probabilidad** = fracción de años con al menos un evento en el mes (no se suman decenas). **Media** = promedio
+entre los 10 años del conteo o total mensual. **Récord** = extremo diario de la ventana.
+
+| Columna | Unidad | Significado |
+|---|---|---|
+| `month`, `n_years` | | Mes 1-12 y años usados (10) |
+| `frost_prob`, `frost_risk_prob`, `frost_severe_prob` | 0-1 | Años con ≥ 1 día de Tmin < 0 °C / **≤ +2 °C** / < −2 °C |
+| `mean_frost_days`, `mean_frost_risk_days`, `mean_severe_frost_days` | días | Días por mes con esos umbrales |
+| `record_tmin_c`, `record_tmax_c` | °C | Mínima y máxima diaria extremas del mes |
+| `mean_tmax_c`, `mean_tmin_c` | °C | Medias diarias |
+| `mean_gdd_base10` | °C·día | Grados-día del mes: Σ (min(Tmedia, 30) − 10), sin negativos |
+| `mean_days_over_30c`, `_35c`, `_38c`, `_40c` | días | Días con Tmax > umbral (38: schema de BE; 40: front) |
+| `mean_precip_mm`, `p20_precip_mm`, `p80_precip_mm` | mm | Lluvia del mes: media y percentiles 20/80 entre años |
+| `mean_heavy_rain_days` | días | Días con lluvia > 25 mm |
+| `mean_daily_max_wind_kmh`, `record_wind_kmh` | km/h | Viento máximo diario a 10 m: media y récord (ya en km/h) |
+| `mean_solar_mj_m2_day`, `mean_dli_mol_m2_day` | MJ/m²/día, mol/m²/día | Radiación y luz (DLI = MJ × 0.48 × 4.57) |
+| `mean_et0_mm`, `mean_p_minus_et0_mm` | mm | ET0 del mes y balance lluvia − ET0 |
+
+La suma de los 12 `mean_precip_mm` es la lluvia anual media de `v_cell_year` (y lo mismo para ET0 y heladas).
+
+### 3.9 `v_cell_climate_summary` (una fila por celda, 1991-2025) — v2.1
+
+Resúmenes que necesitan la serie larga (35 años). Helada = Tmin < 0 °C.
+
+| Columna | Unidad | Significado |
+|---|---|---|
+| `years_first`, `years_last`, `n_years` | | 1991, 2025, 35 |
+| `last_spring_frost_doy_p10/p50/p90` | día del año | Última helada antes del 1-jul; **P90 = "siembra segura"** (9 de cada 10 años ya no heló después). NULL si ningún año heló en primavera |
+| `first_fall_frost_doy_p10/p50/p90` | día del año | Primera helada desde el 1-jul; **P10 = "helada temprana posible"** |
+| `n_years_spring_frost`, `n_years_fall_frost` | años | Años con helada en cada temporada (base de los percentiles) |
+| `frost_free_days_p10`, `frost_free_days_p50` | días | Primera de otoño − última de primavera (años con ambas) |
+| `share_years_without_frost` | 0-1 | Años sin ninguna helada |
+| `annual_precip_mean_mm`, `annual_precip_p20_mm`, `annual_precip_p80_mm` | mm | Lluvia anual: media, año seco (P20), año húmedo (P80) |
+| `annual_precip_cv` | | Coeficiente de variación entre años |
+| `precip_trend_mm_per_decade`, `tmean_trend_c_per_decade` | mm, °C por década | Tendencia lineal (mínimos cuadrados) |
+| `wet_day_p95_mm` | mm | Percentil 95 de los días con lluvia ≥ 1 mm |
+| `days_per_year_over_25mm`, `days_per_year_over_50mm` | días/año | Días con lluvia > 25 y > 50 mm |
+| `rainy_months` | texto | Meses con lluvia media ≥ 40 mm, separados por coma (`"6,7,8,9"`); vacío = ninguno |
+| `annual_tmean_c`, `annual_gdd_base10` | °C, °C·día | Temperatura media anual y grados-día anuales |
+| `hottest_month`, `windiest_month` | 1-12 | Mes con mayor Tmax media / mayor viento máximo medio |
+| `annual_max_wind_mean_kmh`, `record_wind_kmh` | km/h | Media de los máximos anuales y récord |
+| `wind_return_10y_kmh`, `_25y_kmh`, `_50y_kmh` | km/h | Viento **sostenido** con periodo de retorno (Gumbel, método de momentos, años con ≥ 360 días). La ráfaga (× 1.4) es un supuesto del front y la aplica BE |
+| `n_years_wind` | años | Máximos anuales usados |
+| `annual_mean_dli_mol_m2_day` | mol/m²/día | Luz media anual |
+
+Las fechas vienen como día del año: BE las convierte a `MM-DD`.
+
 ## 4. Limitaciones que la interfaz debe declarar
 
 1. **Resolución:** indicadores por celda de 9 km. El clima viene de cuadros de ~55 km (POWER) compartidos
@@ -243,6 +307,7 @@ Nota: `nasa_power.period` dice la ventana de indicadores (2016-2025); la serie d
 
 ## 6. Ejemplos
 
-Consultas listas en `athena/queries/` (01-06 para la API; 10-14 son validaciones de DATA). Qué campo del front
+Consultas listas en `athena/queries/` (01-07 para la API; 10-15 son validaciones de DATA). `07_api_cell_climate.sql`
+dice qué columna de `v_cell_month`/`v_cell_climate_summary` va a qué campo del schema de BE. Qué campo del front
 sale de qué vista y qué calcula BE: `docs/app_data_map.md`. Muestra real de dos celdas en `docs/data_sample/` (incluye `v_cell_terrain`;
 `v_cell_daily` solo 2025 para que pese poco).
